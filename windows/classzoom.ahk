@@ -278,7 +278,7 @@ LoadSettings() {
     global SETTINGS_PATH, SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep
     global STEP_MAX, PEN_BASE_PX, PEN_STEP_RATIO, ERASER_BASE_PX, ERASER_STEP_RATIO
     global spotColor, clickColor, drawColor, laserHold, laserFade, laserGlow
-    global clickEffectEnabled, clickSpeed, clickOpacity, CLICK_ANIM_INTERVAL, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, RCLICK_ANIM_INTERVAL, rclickColor, showWidget, showTrayIcons, hideCursorOnHighlight, widgetScale, widgetBgColor, widgetOpacity, widgetX, widgetY, widgetOnTop, boardMode, boardModeAsked
+    global clickEffectEnabled, clickSpeed, clickOpacity, CLICK_ANIM_INTERVAL, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, RCLICK_ANIM_INTERVAL, rclickColor, showWidget, showTrayIcons, widgetScale, widgetBgColor, widgetOpacity, widgetX, widgetY, widgetOnTop, boardMode, boardModeAsked
     global HOTKEY_DEFAULTS, hotkeyCombos, DEFAULT_DRAW_STEP, DEFAULT_ERASER_STEP, HOTKEY_LATER, hotkeyBlanked
     SpotSize := ReadIniNum("Highlight", "Size", 30, 200, 130)
     ; 예전 버전은 투명도를 0~255로 저장했었다. 그 값이 남아있어도 안전하게 0~100으로 잘려 들어가도록 한다.
@@ -288,7 +288,8 @@ LoadSettings() {
     clickSpeed := ReadIniNum("Highlight", "ClickSpeed", 1, 30, 26)
     clickOpacity := ReadIniNum("Highlight", "ClickOpacity", 0, 100, 50)
     CLICK_ANIM_INTERVAL := 41 - clickSpeed ; 1(40ms, 예전보다 더 느린 옵션)~30(11ms, 예전 "20" 정도의 체감 속도가 새 최대)
-    hideCursorOnHighlight := IniRead(SETTINGS_PATH, "Highlight", "HideCursor", 1) = 1
+    ; 예전 "Highlight/HideCursor"(하이라이트 중 커서를 작은 십자선으로 바꾸기)는 없앴다.
+    ; 커서 모양(I자·손 등)이 사라지고 중심점이 너무 작게 보였기 때문. 파일에 남은 값은 읽지 않는다.
     ; 오른쪽 클릭 효과는 나중에 붙인 기능이라 **기본은 꺼둔다** — 쓰던 분들 화면이 업데이트만으로
     ; 달라지면 안 된다. 나머지 값은 왼쪽 클릭의 기본값과 같게 맞춰, 켜는 순간 익숙한 모습이 되게 한다.
     rclickEffectEnabled := IniRead(SETTINGS_PATH, "Highlight", "RClickEffect", 0) = 1
@@ -378,7 +379,7 @@ HotkeyLaterIndex(name) {
 ; 경우다. 그냥 두면 IniWrite가 던진 오류가 그대로 튀어나와 수업 중에 오류 창이 뜨고 스크립트가
 ; 멈춘다. 무엇을 어떻게 하면 되는지 알려주고 계속 쓸 수 있게 한다(바꾼 값은 이번 실행 동안 유효).
 SaveSettings() {
-    global SETTINGS_PATH, SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, spotColor, clickColor, drawColor, clickEffectEnabled, clickSpeed, clickOpacity, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, rclickColor, showWidget, showTrayIcons, hideCursorOnHighlight, hotkeyCombos, widgetScale, widgetBgColor, widgetOpacity, widgetX, widgetY, widgetOnTop, boardMode, boardModeAsked
+    global SETTINGS_PATH, SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, spotColor, clickColor, drawColor, clickEffectEnabled, clickSpeed, clickOpacity, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, rclickColor, showWidget, showTrayIcons, hotkeyCombos, widgetScale, widgetBgColor, widgetOpacity, widgetX, widgetY, widgetOnTop, boardMode, boardModeAsked
     try
         return WriteSettings()
     catch as err {
@@ -395,14 +396,13 @@ SaveSettings() {
 
 WriteSettings() {
     global laserHold, laserFade, laserGlow
-    global SETTINGS_PATH, SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, spotColor, clickColor, drawColor, clickEffectEnabled, clickSpeed, clickOpacity, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, rclickColor, showWidget, showTrayIcons, hideCursorOnHighlight, hotkeyCombos, widgetScale, widgetBgColor, widgetOpacity, widgetX, widgetY, widgetOnTop, boardMode, boardModeAsked
+    global SETTINGS_PATH, SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, spotColor, clickColor, drawColor, clickEffectEnabled, clickSpeed, clickOpacity, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, rclickColor, showWidget, showTrayIcons, hotkeyCombos, widgetScale, widgetBgColor, widgetOpacity, widgetX, widgetY, widgetOnTop, boardMode, boardModeAsked
     IniWrite(SpotSize, SETTINGS_PATH, "Highlight", "Size")
     IniWrite(spotOpacity, SETTINGS_PATH, "Highlight", "Opacity")
     IniWrite(SpotThickness, SETTINGS_PATH, "Highlight", "RingThickness")
     IniWrite(clickEffectEnabled ? 1 : 0, SETTINGS_PATH, "Highlight", "ClickEffect")
     IniWrite(clickSpeed, SETTINGS_PATH, "Highlight", "ClickSpeed")
     IniWrite(clickOpacity, SETTINGS_PATH, "Highlight", "ClickOpacity")
-    IniWrite(hideCursorOnHighlight ? 1 : 0, SETTINGS_PATH, "Highlight", "HideCursor")
     IniWrite(HexColor(spotColor), SETTINGS_PATH, "Highlight", "Color")
     IniWrite(HexColor(clickColor), SETTINGS_PATH, "Highlight", "ClickColor")
     IniWrite(rclickEffectEnabled ? 1 : 0, SETTINGS_PATH, "Highlight", "RClickEffect")
@@ -3463,42 +3463,21 @@ StartClickAnimation(side) {
 ~LButton::StartClickAnimation("L")
 ~RButton::StartClickAnimation("R")
 
-; ================= 마우스 커서 바꿔치기 (강조 중 십자선 / 드로잉 중 원) =================
+; ================= 마우스 커서 감추기 (드로잉·확대 중) =================
 ; 마우스 커서는 각 창이 스스로 그리기 때문에, 단순히 "커서 숨김" API 하나로는 다른 프로그램
 ; 창 위로 마우스가 지나가는 순간 커서가 다시 나타난다. 대신 시스템 커서 전체(화살표, 손,
-; 입력창의 I자 등 전부)를 작은 십자선 모양의 커서로 통째로 바꿔치기해서, 어떤 창 위에 있든
-; 일관되게 위치를 알 수 있게 한다. (완전히 투명하게 만들면 클릭 지점을 눈으로 짚기 어려워서
-; 십자선으로 대신함) SystemParametersInfo(SPI_SETCURSORS)로 한 번에 기본값으로 되돌릴 수 있다.
+; 입력창의 I자 등 전부)를 투명한 커서로 통째로 바꿔치기한다.
+; SystemParametersInfo(SPI_SETCURSORS)로 한 번에 기본값으로 되돌릴 수 있다.
+; 하이라이트 중에는 커서를 건드리지 않는다 — 예전에는 작은 십자선으로 바꿔서 중심점이 잘
+; 안 보이고, 글자 입력(I자)·링크(손) 같은 모양 변화도 사라졌다.
 CURSOR_IDS := [32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651]
 ; OCR_NORMAL, OCR_IBEAM, OCR_WAIT, OCR_CROSS, OCR_UP, OCR_SIZENWSE, OCR_SIZENESW, OCR_SIZEWE,
 ; OCR_SIZENS, OCR_SIZEALL, OCR_NO, OCR_HAND, OCR_APPSTARTING, OCR_HELP
 systemCursorHidden := false
 
-; 1비트(흑백) 커서 마스크에서 (x,y) 픽셀 하나를 켜고 끈다. 32x32 커서는 한 줄이 정확히
-; 4바이트(32비트)이고, 한 바이트 안에서는 왼쪽 픽셀이 상위 비트(MSB)에 대응한다.
-SetMonoBit(mask, x, y, bit) {
-    byteIndex := y * 4 + (x // 8)
-    bitPos := 7 - Mod(x, 8)
-    b := NumGet(mask, byteIndex, "UChar")
-    b := bit ? (b | (1 << bitPos)) : (b & ~(1 << bitPos) & 0xFF)
-    NumPut("UChar", b, mask, byteIndex)
-}
-
 ; 참고: Windows는 여기서 넘긴 커서에 "마우스 포인터 크기" 설정 배율을 한 번 더 곱해서 그린다.
-; 비트맵을 그 크기로 키워 넘겨봐도 배율은 그 위에 또 걸려서 소용이 없었다(실제로 해봄).
 ; 그래서 커서로는 화면 픽셀과 정확히 맞아떨어지는 그림을 그릴 수 없다 — 드로잉 모드의 원을
-; 커서가 아니라 별도의 창(brushGui)으로 만든 이유다. 십자선은 "커서를 눈에 안 띄게 한다"가
-; 목적이라 배율이 걸려도 상관없으므로 예전처럼 32x32로 둔다.
-CreateCrosshairCursor() {
-    size := 32, center := 16, armLen := 2 ; 중심에서 양쪽으로 2px — 가늘고 작은 십자선
-    andMask := Buffer(128, 0xFF) ; 기본은 전부 투명(원래 화면 그대로 통과)
-    xorMask := Buffer(128, 0x00) ; AND=0인 자리는 XOR 그대로(0=검정)가 표시됨
-    loop (armLen * 2 + 1)
-        SetMonoBit(andMask, center - armLen + (A_Index - 1), center, 0)
-    loop (armLen * 2 + 1)
-        SetMonoBit(andMask, center, center - armLen + (A_Index - 1), 0)
-    return DllCall("CreateCursor", "ptr", 0, "int", center, "int", center, "int", size, "int", size, "ptr", andMask, "ptr", xorMask, "ptr")
-}
+; 커서가 아니라 별도의 창(brushGui)으로 만든 이유다.
 
 ; 드로잉 모드용 — 아무것도 그리지 않는 완전히 투명한 커서. 드로잉 중에는 그어질 선을 그대로
 ; 보여주는 원(brushGui)이 커서 노릇을 하므로, Windows가 그리는 커서는 완전히 치운다.
@@ -3519,7 +3498,7 @@ ApplySystemCursor(kind) {
     global CURSOR_IDS, systemCursorHidden, currentCursorKind
     for id in CURSOR_IDS {
         ; 넘긴 커서는 시스템이 소유/해제하므로 ID마다 따로 만들어 넘겨야 한다
-        hCursor := (kind = "blank") ? CreateBlankCursor() : CreateCrosshairCursor()
+        hCursor := CreateBlankCursor()
         if hCursor
             DllCall("SetSystemCursor", "ptr", hCursor, "uint", id)
     }
@@ -3537,14 +3516,14 @@ RestoreSystemCursor(*) {
 }
 OnExit(RestoreSystemCursor) ; 커서가 숨겨진 채로 프로그램이 종료되는 일이 없도록 보험
 
-; 커서를 바꿔야 하는 이유가 두 가지(강조 중 커서 숨기기 설정 + 판서 모드)이고 모양도 서로
-; 달라서, 매번 따로 켜고 끄는 대신 "지금 상태를 종합하면 어떤 커서여야 하나?"를 한곳에서
-; 판단한다. 판서 중에는 그어질 선을 보여주는 원(brushGui)이 커서 노릇을 하므로 진짜 커서는
-; 완전히 감추고("blank"), 강조 중 커서 숨기기는 예전처럼 작은 십자선("cross")을 쓴다.
+; 커서를 감춰야 하는 이유가 두 가지(드로잉 + 확대)라서, 매번 따로 켜고 끄는 대신
+; "지금 상태를 종합하면 어떤 커서여야 하나?"를 한곳에서 판단한다. 드로잉 중에는 그어질 선을
+; 보여주는 원(brushGui)이 커서 노릇을 하므로 진짜 커서는 완전히 감춘다("blank").
+; 하이라이트만 켜져 있을 때는 원래 커서를 그대로 둔다(모양이 상황에 따라 바뀌게).
 UpdateCursorHiddenState() {
-    global spotlightOn, hideCursorOnHighlight, drawOn, systemCursorHidden, currentCursorKind, zoomVisible
+    global drawOn, systemCursorHidden, currentCursorKind, zoomVisible
     ; 확대 중에도 진짜 커서는 감춘다 — 확대 화면 위에 그린 커서 하나만 보이게 (zoom.ahk)
-    kind := (drawOn || zoomVisible) ? "blank" : ((spotlightOn && hideCursorOnHighlight) ? "cross" : "")
+    kind := (drawOn || zoomVisible) ? "blank" : ""
     if (kind = "") {
         if systemCursorHidden
             RestoreSystemCursor()
@@ -4269,7 +4248,7 @@ AddHotkeyRow(gui, y, name) {
 
 OpenSettingsWindow(*) {
     global laserHold, laserFade, laserGlow
-    global SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, clickEffectEnabled, clickSpeed, clickOpacity, CLICK_ANIM_INTERVAL, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, RCLICK_ANIM_INTERVAL, rclickColor, showWidget, showTrayIcons, widget, settingsGui, hideCursorOnHighlight, spotlightOn, APP_VERSION, drawOn, chkWidgetCtrl, widgetScale, widgetOpacity, widgetOnTop, boardMode, chkBoardCtrl
+    global SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, clickEffectEnabled, clickSpeed, clickOpacity, CLICK_ANIM_INTERVAL, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, RCLICK_ANIM_INTERVAL, rclickColor, showWidget, showTrayIcons, widget, settingsGui, spotlightOn, APP_VERSION, drawOn, chkWidgetCtrl, widgetScale, widgetOpacity, widgetOnTop, boardMode, chkBoardCtrl
     global paletteBar, PALETTE_X, PALETTE_Y, PALETTE_W, PALETTE_H, lblUpdate
     global zoomSteps, zoomSmooth
     global recMode, recMic, recSys, recFps, recFolder, recQuality, recAskQuality
@@ -4313,11 +4292,8 @@ OpenSettingsWindow(*) {
     tabs.UseTab("하이라이트")
     ; --- 하이라이트 ---
     settingsGui.AddGroupBox("x22 y42 w436 h158", "마우스 하이라이트")
-    ; 체크박스 라벨 텍스트까지 클릭 영역에 포함되면 실수로 누르기 쉬워서, 네모 칸만 클릭
-    ; 가능하게 하고 글자는 옆에 별도의(클릭 안 되는) 텍스트로 둔다.
-    chkHideCursor := settingsGui.AddCheckbox("x36 y70 w20 h20 " (hideCursorOnHighlight ? "Checked" : ""), "")
-    settingsGui.AddText("x60 y71 w300", "활성화 시 마우스 커서 숨기기")
-    chkHideCursor.OnEvent("Click", (ctrl, *) => (hideCursorOnHighlight := ctrl.Value, UpdateCursorHiddenState()))
+    ; 예전 "커서 숨기기" 체크박스 자리. 하이라이트 중에도 원래 커서가 보인다는 것을 알려준다.
+    settingsGui.AddText("x36 y71 w410 c666666", "하이라이트 중에도 마우스 커서는 원래 모양(화살표·I자·손)대로 보입니다.")
     AddColorRow(settingsGui, 102, "Spot")
     AddSliderRow(settingsGui, 134, "크기", 30, 200, SpotSize, "", (v) => (SpotSize := v, ApplySpotlightAppearance()), 5)
     AddSliderRow(settingsGui, 166, "투명도", 0, 100, spotOpacity, "%", (v) => (spotOpacity := v, RedrawSpotlight()), 5)
