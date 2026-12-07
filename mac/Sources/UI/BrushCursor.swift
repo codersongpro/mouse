@@ -69,8 +69,7 @@ func brushCursorImage(diameter d: CGFloat, fill: NSColor) -> NSImage {
 // 글자 쓰기 커서: I자. 어느 바탕에서도 보이게 대비되는 테두리를 먼저 굵게 긋는다.
 func textCursorImage(height h: CGFloat, fill: NSColor) -> NSImage {
     let side = ceil(h) + 4
-    let rgb = rgbOf(fill)
-    let dark = (Double((rgb >> 16) & 0xFF) * 299 + Double((rgb >> 8) & 0xFF) * 587 + Double(rgb & 0xFF) * 114) / 1000 < 128
+    let dark = TextEntry.isDark(rgbOf(fill))
     return NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
         let c = side / 2, half = max(4, h / 2 - 2), serif = max(3, h / 6)
         let p = NSBezierPath()

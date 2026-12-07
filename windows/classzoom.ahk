@@ -1706,7 +1706,7 @@ textPrevWin := 0 ; 입력칸을 열기 전에 앞에 있던 창
 OnMessage(0x100, OnTextKeyDown) ; WM_KEYDOWN — 입력칸의 Enter·Esc
 OnMessage(0x6, OnTextActivate)  ; WM_ACTIVATE — 다른 창을 눌러 입력칸이 포커스를 잃으면 확정
 
-TextPx(step) {
+TextSizePx(step) {
     global TEXT_BASE_PX, TEXT_STEP_RATIO
     return Round(StepToPx(step, TEXT_BASE_PX, TEXT_STEP_RATIO))
 }
@@ -1770,7 +1770,7 @@ TextBegin(x, y) {
     global activeDrawStep, activeDrawColor, activeDrawAlpha, TEXT_FONT, TEXT_FRAME, TEXT_MARGIN
     TextFinish(true)
     textArmed := false
-    textPx := TextPx(activeDrawStep)
+    textPx := TextSizePx(activeDrawStep)
     textColor := activeDrawColor
     textAlpha := activeDrawAlpha
     ; 글꼴은 픽셀 높이로 만든다(글자 칸 높이 = textPx). 그릴 때 GDI+도 같은 픽셀 크기를 쓰므로 입력칸과 결과가 같은 크기다.
@@ -2003,7 +2003,7 @@ RedrawBrushCursor() {
     d := (brushMode = "eraser") ? EraserThickness() : activeDrawThickness
     textCursor := textArmed && brushMode != "eraser"
     if textCursor
-        d := TextPx(activeDrawStep) ; 글자 쓰기: 쓸 글자 높이만 한 I자 커서
+        d := TextSizePx(activeDrawStep) ; 글자 쓰기: 쓸 글자 높이만 한 I자 커서
     ; 창을 놓는 위치는 정수여야 하는데 지름이 홀수면 중심이 반 픽셀에 걸린다. 그래서 중심을
     ; 정수 자리(brushPad)에 두고, 원 쪽을 반 픽셀 밀어 그린다 — 그래야 실제 자리와 정확히 겹친다.
     brushPad := Ceil(d / 2) + 2 ; 창 위치·크기는 정수여야 한다

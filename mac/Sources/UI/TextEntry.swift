@@ -109,8 +109,10 @@ final class TextEntryPanel: NSPanel {
         w.setFrame(NSRect(x: topLeft.x - fw - m, y: topLeft.y + fw - ph, width: pw, height: ph), display: true)
     }
 
-    static func isDark(_ rgb: UInt32) -> Bool {
-        (Double((rgb >> 16) & 0xFF) * 299 + Double((rgb >> 8) & 0xFF) * 587 + Double(rgb & 0xFF) * 114) / 1000 < 128
+    nonisolated static func isDark(_ rgb: UInt32) -> Bool {
+        let r = Double((rgb >> 16) & 0xFF), g = Double((rgb >> 8) & 0xFF), b = Double(rgb & 0xFF)
+        let luma: Double = (r * 299 + g * 587 + b * 114) / 1000
+        return luma < 128
     }
 
     // ---- NSTextFieldDelegate ----
