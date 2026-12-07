@@ -600,7 +600,7 @@ HOLD_KEY_PREFIXES := ["", "+"]
 shapeKeyHeld := Map()
 ; 글자 쓰기 (T). T를 누르면 커서가 I자로 바뀌고, 판서 층을 누른 자리에 입력칸이 뜬다.
 ; Enter = 확정(그림처럼 남는다, Ctrl+Z·지우개로 지운다), Shift+Enter = 줄 바꿈, Esc = 취소.
-; 색은 지금 펜 색, 크기는 지금 굵기 단계를 따른다(TextPx). 아래 "글자 쓰기" 절 참고.
+; 색은 지금 펜 색, 크기는 지금 굵기 단계를 따른다(TextSizePx). 아래 "글자 쓰기" 절 참고.
 textArmed := false  ; T를 눌러 다음 클릭을 기다리는 중
 textGui := ""       ; 입력칸 창 (떠 있을 때만)
 textEdit := ""
