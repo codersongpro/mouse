@@ -598,6 +598,13 @@ HOLD_KEY_PREFIXES := ["", "+"]
 ; 지금 눌려 있는 도형 키. 핫키에 삼켜진 키는 GetKeyState(..., "P")로 읽히리라 기대할 수 없어서
 ; (흉내낸 입력으로 확인해보면 0으로 나온다) 누를 때와 뗄 때를 직접 받아 여기에 기록한다.
 shapeKeyHeld := Map()
+; 글자 쓰기 (T). T를 누르면 커서가 I자로 바뀌고, 판서 층을 누른 자리에 입력칸이 뜬다.
+; Enter = 확정(그림처럼 남는다, Ctrl+Z·지우개로 지운다), Shift+Enter = 줄 바꿈, Esc = 취소.
+; 색은 지금 펜 색, 크기는 지금 굵기 단계를 따른다(TextPx). 아래 "글자 쓰기" 절 참고.
+textArmed := false  ; T를 눌러 다음 클릭을 기다리는 중
+textGui := ""       ; 입력칸 창 (떠 있을 때만)
+textEdit := ""
+textWaitUp := false ; 입력칸을 연(또는 확정한) 클릭을 뗄 때까지 판서로 받지 않는다
 ; 실제로 선을 그릴 때 쓰는 색과 굵기. 설정에 저장된 값(drawColor / DrawStep / EraserStep)을
 ; 기본으로 하되 드로잉 중에 숫자키와 +/-로 잠깐 바꿀 수 있고, 드로잉 모드를 켜고 끌 때마다
 ; 설정값으로 되돌아간다. 설정값을 직접 바꾸지 않는 이유는, 그랬다가 "저장"까지 눌리면 수업 중에
@@ -1678,6 +1685,244 @@ HideStepNumber() {
     stepGui.Hide()
 }
 
+; ================= 글자 쓰기 (드로잉 중 T) =================
+; T를 누르면 커서가 I자로 바뀌고, 판서 층을 누른 자리에 입력칸이 뜬다. 누른 자리가 첫 줄의 세로 가운데다.
+;   Enter = 확정 · Shift+Enter = 줄 바꿈 · Esc = 취소 · 입력칸 밖을 누르면 확정
+; 확정한 글자는 선과 똑같이 판서 그림에 그려진다 — Ctrl+Z로 되돌리고 지우개로 지운다. 다시 고치거나 옮기지는
+; 않는다(사용자 결정). 확정하면 보통 펜으로 돌아온다. 한 번 더 T를 누르면 글자 쓰기를 그만둔다.
+; 색은 지금 펜 색·투명도, 크기는 지금 굵기 단계(+/−, 숫자키)를 따른다.
+;
+; 판서 층은 포커스를 받지 않으므로(NOACTIVATE) 한글 입력(IME)을 받을 수 없다. 그래서 입력칸은 **포커스를 받는
+; 보통 창**으로 따로 띄우고, 그동안 드로잉 키(숫자·글자·Esc·Delete·Ctrl+Z …)를 꺼서 입력칸으로 가게 한다.
+; 닫으면 드로잉 키를 다시 켜고, 입력칸을 열기 전에 앞에 있던 창(발표 프로그램 등)을 다시 앞으로 돌려놓는다.
+TEXT_BASE_PX := 20, TEXT_STEP_RATIO := 1.2 ; 20 · 24 · 29 · 35 · 41 · 50 · 60 · 72 · 86 · 103px (기본 5단계 = 41px)
+TEXT_FONT := "Malgun Gothic"
+TEXT_FRAME := 2  ; 입력칸 테두리 두께
+TEXT_MARGIN := 4 ; 테두리 안쪽, 글자 왼쪽·오른쪽 여백
+textX := 0, textY := 0 ; 글자 첫 줄 왼쪽 위 (화면 좌표)
+textPx := 0, textColor := 0, textAlpha := 100
+textFont := 0    ; 입력칸 글꼴 (GDI, 그릴 때와 같은 픽셀 크기)
+textPrevWin := 0 ; 입력칸을 열기 전에 앞에 있던 창
+OnMessage(0x100, OnTextKeyDown) ; WM_KEYDOWN — 입력칸의 Enter·Esc
+OnMessage(0x6, OnTextActivate)  ; WM_ACTIVATE — 다른 창을 눌러 입력칸이 포커스를 잃으면 확정
+
+TextPx(step) {
+    global TEXT_BASE_PX, TEXT_STEP_RATIO
+    return Round(StepToPx(step, TEXT_BASE_PX, TEXT_STEP_RATIO))
+}
+
+; T: 글자 쓰기를 켜고 끈다
+TextArm(*) {
+    global textArmed, drawOn, textGui
+    if (!drawOn || IsObject(textGui))
+        return
+    textArmed := !textArmed
+    RedrawBrushCursor()
+    if textArmed
+        ShowStepNumber("T") ; 배지 글꼴(Segoe UI)에는 한글이 없어서 글자로 적지 않는다
+}
+
+; 글자 쓰기용 커서: 쓸 글자 높이만 한 I자. 어느 바탕에서도 보이게 대비되는 테두리를 먼저 굵게 긋는다.
+DrawTextCursor(g, c, h) {
+    global activeDrawColor
+    half := Max(4, h / 2 - 2), serif := Max(3, h / 6)
+    edge := ColorIsDark(activeDrawColor) ? 0xFFFFFFFF : 0xFF000000
+    for layer in [[edge, 4], [0xFF000000 | activeDrawColor, 2]] {
+        pen := 0
+        DllCall("gdiplus\GdipCreatePen1", "uint", layer[1], "float", layer[2], "int", 2, "ptr*", &pen)
+        if !pen
+            continue
+        DllCall("gdiplus\GdipDrawLine", "ptr", g, "ptr", pen, "float", c, "float", c - half, "float", c, "float", c + half)
+        DllCall("gdiplus\GdipDrawLine", "ptr", g, "ptr", pen, "float", c - serif, "float", c - half, "float", c + serif, "float", c - half)
+        DllCall("gdiplus\GdipDrawLine", "ptr", g, "ptr", pen, "float", c - serif, "float", c + half, "float", c + serif, "float", c + half)
+        DllCall("gdiplus\GdipDeletePen", "ptr", pen)
+    }
+}
+
+; DrawPoll이 마우스 판정 전에 부른다. 글자 쓰기가 이번 판정을 가져갔으면 true (선을 긋지 않는다).
+TextPoll(mx, my, winUnder) {
+    global textArmed, textGui, textWaitUp, drawing, erasing, drawGui, VK_LBUTTON, VK_RBUTTON
+    left := MouseDown(VK_LBUTTON), right := MouseDown(VK_RBUTTON)
+    if textWaitUp { ; 입력칸을 연(확정한) 손을 뗄 때까지
+        if (!left && !right)
+            textWaitUp := false
+        return true
+    }
+    if IsObject(textGui) {
+        ; 입력칸 밖의 판서 층을 누르면 확정한다. 입력칸 안·위젯 위 클릭은 그 창이 받는다.
+        if ((left || right) && winUnder = drawGui.Hwnd) {
+            TextFinish(true)
+            textWaitUp := true
+        }
+        return true
+    }
+    if (textArmed && left && !right && !drawing && !erasing && winUnder = drawGui.Hwnd) {
+        TextBegin(mx, my)
+        textWaitUp := true
+        return true
+    }
+    return false
+}
+
+; (x, y)에 입력칸을 연다. (x, y) = 첫 줄의 왼쪽 끝, 세로 가운데
+TextBegin(x, y) {
+    global textArmed, textGui, textEdit, textX, textY, textPx, textColor, textAlpha, textPrevWin, textFont
+    global activeDrawStep, activeDrawColor, activeDrawAlpha, TEXT_FONT, TEXT_FRAME, TEXT_MARGIN
+    TextFinish(true)
+    textArmed := false
+    textPx := TextPx(activeDrawStep)
+    textColor := activeDrawColor
+    textAlpha := activeDrawAlpha
+    ; 글꼴은 픽셀 높이로 만든다(글자 칸 높이 = textPx). 그릴 때 GDI+도 같은 픽셀 크기를 쓰므로 입력칸과 결과가 같은 크기다.
+    textFont := DllCall("CreateFontW", "int", -textPx, "int", 0, "int", 0, "int", 0, "int", 700
+        , "uint", 0, "uint", 0, "uint", 0, "uint", 1, "uint", 0, "uint", 0, "uint", 5, "uint", 0, "wstr", TEXT_FONT, "ptr")
+    lineH := MeasureGdiText("가", textFont)[2]
+    textX := x, textY := y - lineH // 2
+    SetDrawModeHotkeys("Off") ; 숫자·글자·Esc·Delete·Ctrl+Z가 입력칸으로 가게
+    textPrevWin := WinExist("A")
+    bg := ColorIsDark(textColor) ? "FFFFFF" : "2B2B2B" ; 밝은 글자색(노랑·흰색)은 어두운 바탕에서 쓴다
+    g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale", "ClassZoom-Text")
+    g.MarginX := 0, g.MarginY := 0
+    g.BackColor := "0A84FF" ; 테두리 (입력 중이라는 표시)
+    e := g.AddEdit("x" TEXT_FRAME " y" TEXT_FRAME " w60 h" lineH " Multi -Wrap -VScroll -HScroll -E0x200 Background" bg " c" HexColor(textColor))
+    if textFont
+        SendMessage(0x30, textFont, 1, e)                              ; WM_SETFONT
+    SendMessage(0xD3, 3, (TEXT_MARGIN << 16) | TEXT_MARGIN, e)         ; EM_SETMARGINS (왼쪽·오른쪽)
+    e.OnEvent("Change", (*) => TextResize())
+    textGui := g, textEdit := e
+    TextResize(true)
+    e.Focus()
+    ZoomKeepOrder() ; 확대 중이면 입력칸이 확대 화면 아래(확대되는 쪽)로 가게 (zoom.ahk)
+    RedrawBrushCursor()
+}
+
+; 글자에 맞춰 입력칸 크기를 바꾼다 (오른쪽·아래로 자란다). first: 처음 띄울 때
+TextResize(first := false) {
+    global textGui, textEdit, textFont, textX, textY, textPx, TEXT_FRAME, TEXT_MARGIN
+    if !IsObject(textEdit)
+        return
+    s := textEdit.Value
+    if (s = "" || SubStr(s, -1) = "`n")
+        s .= "가" ; 빈 칸·새 줄도 한 줄 높이를 차지하게
+    sz := MeasureGdiText(s, textFont)
+    w := Max(sz[1], textPx * 2) + TEXT_MARGIN * 2 + textPx // 2 ; 커서가 설 자리까지
+    h := sz[2] + 2
+    textEdit.Move(TEXT_FRAME, TEXT_FRAME, w, h)
+    gx := textX - TEXT_FRAME - TEXT_MARGIN, gy := textY - TEXT_FRAME
+    gw := w + TEXT_FRAME * 2, gh := h + TEXT_FRAME * 2
+    if first
+        textGui.Show("x" gx " y" gy " w" gw " h" gh)
+    else
+        textGui.Move(gx, gy, gw, gh)
+}
+
+; GDI 글꼴로 쓴 글자(여러 줄 가능)의 [너비, 높이]
+MeasureGdiText(s, hFont) {
+    hdc := DllCall("GetDC", "ptr", 0, "ptr")
+    old := hFont ? DllCall("SelectObject", "ptr", hdc, "ptr", hFont, "ptr") : 0
+    rc := Buffer(16, 0)
+    DllCall("DrawTextW", "ptr", hdc, "wstr", s, "int", -1, "ptr", rc, "uint", 0x400 | 0x800 | 0x40) ; CALCRECT | NOPREFIX | EXPANDTABS
+    if old
+        DllCall("SelectObject", "ptr", hdc, "ptr", old)
+    DllCall("ReleaseDC", "ptr", 0, "ptr", hdc)
+    return [NumGet(rc, 8, "int"), NumGet(rc, 12, "int")]
+}
+
+; 입력칸을 닫는다. commit: 쓴 글자를 판서 그림에 남긴다. restoreFocus: 입력칸 전에 앞에 있던 창을 다시 앞으로
+TextFinish(commit := true, restoreFocus := true) {
+    global textGui, textEdit, textFont, textPrevWin, drawOn
+    if !IsObject(textGui)
+        return
+    s := commit ? textEdit.Value : ""
+    g := textGui
+    textGui := "", textEdit := ""
+    g.Destroy()
+    if textFont {
+        DllCall("DeleteObject", "ptr", textFont)
+        textFont := 0
+    }
+    s := RTrim(StrReplace(s, "`r`n", "`n"), " `t`n")
+    if (s != "" && drawOn)
+        TextDraw(s)
+    if drawOn
+        SetDrawModeHotkeys("On")
+    prev := textPrevWin, textPrevWin := 0
+    if (restoreFocus && prev && WinExist("ahk_id " prev))
+        try WinActivate("ahk_id " prev)
+    if drawOn
+        RedrawBrushCursor()
+}
+
+; 확정한 글자를 판서 그림에 그린다. 실행 취소 한 단계가 된다.
+TextDraw(s) {
+    global pShapeGraphics, textX, textY, textPx, textColor, textAlpha, vx, vy, vh, TEXT_FONT, lastArrow
+    if !pShapeGraphics
+        return
+    family := 0, font := 0, fmt := 0, brush := 0
+    DllCall("gdiplus\GdipCreateFontFamilyFromName", "wstr", TEXT_FONT, "ptr", 0, "ptr*", &family)
+    if !family
+        DllCall("gdiplus\GdipGetGenericFontFamilySansSerif", "ptr*", &family)
+    if family
+        DllCall("gdiplus\GdipCreateFont", "ptr", family, "float", textPx, "int", 1, "int", 2, "ptr*", &font) ; 1 = 굵게, 2 = 픽셀 단위
+    typo := 0
+    DllCall("gdiplus\GdipStringFormatGetGenericTypographic", "ptr*", &typo) ; 앞뒤 여백 없이 (입력칸과 같은 자리에 서게)
+    if typo
+        DllCall("gdiplus\GdipCloneStringFormat", "ptr", typo, "ptr*", &fmt)
+    if fmt
+        DllCall("gdiplus\GdipSetStringFormatFlags", "ptr", fmt, "int", 0x1000 | 0x4000) ; 줄 바꾸지 않음 | 자르지 않음
+    DllCall("gdiplus\GdipCreateSolidFill", "uint", (Round(Max(5, Min(100, textAlpha)) * 255 / 100) << 24) | textColor, "ptr*", &brush)
+    if (font && fmt && brush) {
+        layout := Buffer(16, 0) ; 너비·높이 0 = 크기 제한 없음
+        NumPut("float", textX - vx, "float", textY - vy, layout)
+        bound := Buffer(16, 0)
+        DllCall("gdiplus\GdipMeasureString", "ptr", pShapeGraphics, "wstr", s, "int", -1, "ptr", font, "ptr", layout
+            , "ptr", fmt, "ptr", bound, "ptr", 0, "ptr", 0)
+        pad := Ceil(textPx / 4) ; 굵은 글자가 글자 칸 밖으로 조금 넘치는 몫
+        box := [Floor(NumGet(bound, 0, "float")) - pad, Floor(NumGet(bound, 4, "float")) - pad
+            , Ceil(NumGet(bound, 0, "float") + NumGet(bound, 8, "float")) + pad
+            , Ceil(NumGet(bound, 4, "float") + NumGet(bound, 12, "float")) + pad]
+        DllCall("gdi32\GdiFlush")
+        PushUndo()
+        CaptureUndoBands(Max(0, box[2]), Min(vh - 1, box[4]))
+        DllCall("gdiplus\GdipSetTextRenderingHint", "ptr", pShapeGraphics, "int", 4) ; 투명한 판 위라 ClearType이 아니라 회색 다듬기
+        DllCall("gdiplus\GdipDrawString", "ptr", pShapeGraphics, "wstr", s, "int", -1, "ptr", font, "ptr", layout, "ptr", fmt, "ptr", brush)
+        DllCall("gdiplus\GdipSetTextRenderingHint", "ptr", pShapeGraphics, "int", 0)
+        DllCall("gdiplus\GdipFlush", "ptr", pShapeGraphics, "int", 1)
+        UpdateOverlay(box[1], box[2], box[3], box[4])
+        lastArrow := "" ; 그 뒤의 화살표 고치기는 하지 않는다
+    }
+    if brush
+        DllCall("gdiplus\GdipDeleteBrush", "ptr", brush)
+    if fmt
+        DllCall("gdiplus\GdipDeleteStringFormat", "ptr", fmt)
+    if font
+        DllCall("gdiplus\GdipDeleteFont", "ptr", font)
+    if family
+        DllCall("gdiplus\GdipDeleteFontFamily", "ptr", family)
+}
+
+; 입력칸에서 Enter = 확정, Esc = 취소 (Shift+Enter는 그대로 줄 바꿈). 창을 닫는 일은 메시지를 다 처리한 뒤에 한다.
+OnTextKeyDown(wParam, lParam, msg, hwnd) {
+    global textEdit
+    if (!IsObject(textEdit) || hwnd != textEdit.Hwnd)
+        return
+    if (wParam = 13 && !GetKeyState("Shift")) {
+        SetTimer(() => TextFinish(true), -1)
+        return 0
+    }
+    if (wParam = 27) {
+        SetTimer(() => TextFinish(false), -1)
+        return 0
+    }
+}
+
+; 다른 프로그램을 눌러 입력칸이 포커스를 잃으면 쓴 데까지 확정한다 (그 프로그램을 다시 뒤로 보내지는 않는다)
+OnTextActivate(wParam, lParam, msg, hwnd) {
+    global textGui
+    if (IsObject(textGui) && hwnd = textGui.Hwnd && (wParam & 0xFFFF) = 0)
+        SetTimer(() => TextFinish(true, false), -1)
+}
+
 ; ================= 드로잉 커서 (그어질 선을 미리 보여주는 원) =================
 ; 이 원은 **Windows 커서가 아니라 우리가 직접 띄우는 작은 창**이다. 커서로 만들면 Windows가
 ; "마우스 포인터 크기" 설정(CursorBaseSize) 배율을 마지막에 한 번 더 곱해서 그리기 때문에,
@@ -1753,8 +1998,12 @@ UpdateDrawCursorForWindow(winUnder) {
 ; 지름은 선 굵기 그대로, 색과 투명도도 그어질 선 그대로 보여준다.
 RedrawBrushCursor() {
     global brushGui, brushCanvas, brushPad, brushMode, activeDrawColor, activeDrawThickness, rainbowColor
+    global textArmed, activeDrawStep
     ; 펜은 그어질 선 그대로, 지우개는 지워질 범위 그대로 — 둘 다 실제 크기를 보여준다.
     d := (brushMode = "eraser") ? EraserThickness() : activeDrawThickness
+    textCursor := textArmed && brushMode != "eraser"
+    if textCursor
+        d := TextPx(activeDrawStep) ; 글자 쓰기: 쓸 글자 높이만 한 I자 커서
     ; 창을 놓는 위치는 정수여야 하는데 지름이 홀수면 중심이 반 픽셀에 걸린다. 그래서 중심을
     ; 정수 자리(brushPad)에 두고, 원 쪽을 반 픽셀 밀어 그린다 — 그래야 실제 자리와 정확히 겹친다.
     brushPad := Ceil(d / 2) + 2 ; 창 위치·크기는 정수여야 한다
@@ -1774,6 +2023,8 @@ RedrawBrushCursor() {
                 , "float", brushPad - d / 2, "float", brushPad - d / 2, "float", d, "float", d)
             DllCall("gdiplus\GdipDeletePen", "ptr", pen)
         }
+    } else if textCursor {
+        DrawTextCursor(brushCanvas.graphics, brushPad, d)
     } else if rainbowColor {
         ; 무지개 펜·무지개 레이저는 색이 정해져 있지 않으므로 무지개 원판으로 보여준다
         FillRainbowDisc(brushCanvas.graphics, brushPad - d / 2, brushPad - d / 2, d, ActiveARGB() >> 24)
@@ -2691,7 +2942,7 @@ IsPenOrTouch(wp) {
 OnPointerDown(wp, lp, msg, hwnd) {
     global drawOn, drawGui, penStroke, penErasing, penEraserWide, penLastX, penLastY, penIgnoreMouse
     global drawing, erasing, dragOnOtherWindow, dragShapeMode, dragPenKind, penContacts, penGesture
-    global strokeRainbow, boardEraser
+    global strokeRainbow, boardEraser, textArmed, textGui, textWaitUp
     Critical ; 그리는 도중에 드로잉 끄기가 끼어들지 않게 (DrawPoll 설명 참고)
     if (!drawOn || hwnd != drawGui.Hwnd || !IsPenOrTouch(wp))
         return
@@ -2714,6 +2965,18 @@ OnPointerDown(wp, lp, msg, hwnd) {
     ; 제스처가 걸린 동안에는 손을 다 뗄 때까지 아무것도 그리지 않는다
     if penGesture
         return
+    ; 글자 쓰기(T): 닿은 자리에 입력칸을 연다. 입력칸이 떠 있을 때 판서 층을 누르면 쓴 글자를 확정한다.
+    ; 뒤따라오는 마우스 변환 입력은 손을 뗄 때까지 흘려보낸다(textWaitUp, TextPoll).
+    if (textArmed || IsObject(textGui)) {
+        textWaitUp := true
+        if IsObject(textGui) {
+            TextFinish(true)
+        } else {
+            pt := ZoomMapPt(PointerXY(lp))
+            TextBegin(pt[1], pt[2])
+        }
+        return
+    }
     ; **도형(Shift·Ctrl·Z·X·C)과 특수 펜(A·S)도 여기서 직접 긋는다.** 예전에는 이것들을 마우스
     ; 경로에 맡겼는데, 그러면 Windows의 터치→마우스 변환을 기다려야 해서 칠판에서 **닿고 한참
     ; 뒤에야 반응했다**(2026-09-28 제보). 마우스와 같은 함수(StrokeBegin/StrokeMove)를 쓰므로
@@ -3125,6 +3388,10 @@ DrawPoll() {
     ; 커서 노릇을 하는 원을 옮긴다. 버튼을 안 누르고 있어도 따라와야 하므로 아래
     ; "아무 버튼도 안 눌림 → 그냥 빠져나감"보다 앞에 둔다.
     MoveBrushCursor()
+
+    ; ---- 글자 쓰기 (T) ----
+    if (TextPoll(mx, my, winUnder))
+        return
 
     leftDown := MouseDown(VK_LBUTTON)
     rightDown := MouseDown(VK_RBUTTON)
@@ -3567,7 +3834,11 @@ ToggleDraw(*) {
     global activeDrawThickness, activeDrawStep, DrawStep, activeEraserSize, activeEraserStep, EraserStep
     global PEN_BASE_PX, PEN_STEP_RATIO, ERASER_BASE_PX, ERASER_STEP_RATIO
     global erasing, brushMode, boardGui, stepGui, laserGui, penKind, activeDrawAlpha, rainbowColor
-    global capsHoldActive, inkPinned, boardEraser, boardColorIdx
+    global capsHoldActive, inkPinned, boardEraser, boardColorIdx, textArmed, textWaitUp
+    ; 글자를 입력하던 중이면 쓴 데까지 남기고 닫는다 (드로잉 키를 다시 켜는 것은 TextFinish가 한다 —
+    ; 바로 아래에서 끄는 경우에는 SetDrawModeHotkeys("Off")가 곧 다시 끈다)
+    TextFinish(true)
+    textArmed := false, textWaitUp := false
     drawOn := !drawOn
     boardEraser := false, boardColorIdx := 0 ; 팔레트에서 고른 지우개·색은 드로잉을 켜고 끌 때마다 풀린다
     ; 숫자키와 +/-로 잠깐 바꿔둔 색·굵기·지우개 크기는 여기서 초기화한다. 드로잉을 켤 때마다
@@ -3768,8 +4039,9 @@ MakeShapeKeyTracker(key, down) => (*) => SetShapeKeyHeld(key, down)
 ; 펜으로 돌아온다(SetDrawColor). 긋는 중에 바꿔도 지금 획은 그대로이고 다음 획부터 바뀐다.
 ; S를 고르면 숫자키를 누를 때까지 무지개가 이어진다(rainbowColor) — 그 사이 A는 무지개 레이저다.
 SetPenKind(kind) {
-    global penKind, rainbowColor
+    global penKind, rainbowColor, textArmed
     penKind := kind
+    textArmed := false ; 펜을 고르면 글자 쓰기는 그만둔다
     if (kind = "rainbow")
         rainbowColor := true
     if (kind = "laser")
@@ -3784,6 +4056,7 @@ MakePenKindSetter(kind) => (*) => SetPenKind(kind)
 ; 없는 상태에서 시작하는 게 맞다. (단축키로 끌 때는 글씨도 칠판도 그대로 둔다 — ToggleDraw 참고)
 ExitDrawMode(*) {
     global capsHoldActive
+    TextFinish(false) ; 입력하던 글자는 남기지 않는다 (어차피 아래에서 다 지운다)
     capsHoldActive := false ; Caps Lock으로 켰더라도 Esc·위젯 버튼은 지우고 완전히 끈다
     ClearDrawing()
     SetBoardColor(-1)
@@ -5985,6 +6258,9 @@ for pair in SHAPE_HOLD_KEYS {
 for pair in PEN_KIND_KEYS
     for prefix in HOLD_KEY_PREFIXES
         Hotkey(prefix pair[1], MakePenKindSetter(pair[2]), "Off")
+; 글자 쓰기(T). Shift와 함께 눌러도 글자가 뒤 프로그램으로 새지 않게 두 가지를 등록한다 (A·S와 같다)
+for prefix in HOLD_KEY_PREFIXES
+    Hotkey(prefix "t", TextArm, "Off")
 
 ; 위 키들은 드로잉 모드일 때만 켠다. 그래야 평소에 숫자나 Ctrl+Z를 다른 프로그램에서
 ; 그대로 쓸 수 있다.
@@ -5998,6 +6274,8 @@ SetDrawModeHotkeys(state) {
     for pair in PEN_KIND_KEYS
         for prefix in HOLD_KEY_PREFIXES
             Hotkey(prefix pair[1], state)
+    for prefix in HOLD_KEY_PREFIXES
+        Hotkey(prefix "t", state)
     Hotkey("Esc", state)
     Hotkey("Delete", state)
     Hotkey("^z", state)
@@ -6055,10 +6333,11 @@ CapsDrawUp(*) {
 
 ; 긋는 도중에 떼면 그 획을 마친 뒤에 끈다
 CapsDrawRelease() {
-    global capsHoldActive, drawOn, drawing, penStroke
+    global capsHoldActive, drawOn, drawing, penStroke, textGui, textWaitUp
     if (!capsHoldActive || !drawOn)
         return SetTimer(CapsDrawRelease, 0)
-    if (drawing || penStroke || GetKeyState("LButton", "P")) {
+    ; 글자를 입력하는 동안에도 기다린다 — Caps Lock을 뗀 손으로 글자를 치므로 (확정·취소하면 그때 끈다)
+    if (drawing || penStroke || GetKeyState("LButton", "P") || IsObject(textGui) || textWaitUp) {
         SetTimer(CapsDrawRelease, -30)
         return
     }

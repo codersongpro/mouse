@@ -42,6 +42,23 @@ enum OffReason: String {
         keys.isDrawing = { [weak self] in self?.state.drawOn == true }
         keys.onKey = { [weak self] code, flags, rep in self?.controller.handleKey(code, flags, isRepeat: rep, source: "hk") }
         keys.onKeyUp = { [weak self] code in self?.controller.handleKeyUp(code, source: "hk") }
+        controller.onTextEditing = { [weak self] editing in self?.textEditing(editing) }
+    }
+
+    // ---------- 글자 쓰기 (T) ----------
+    // 입력칸이 떠 있는 동안은 드로잉 키를 푼다 — 글자·숫자·esc·delete가 입력칸으로 가게. 닫히면 다시 잡는다.
+    private var turningOff = false
+    private func textEditing(_ editing: Bool) {
+        guard isOn, !turningOff else { return }
+        if editing {
+            keys.unregisterAll()
+        } else {
+            let r = keys.registerAll()
+            if !r.ok { // 그 사이 다른 앱이 키를 가져갔다 → 켜 둘 수 없다 (켤 때와 같은 안내)
+                onKeysFailed(r)
+                turnOff(.hotkey)
+            }
+        }
     }
 
     func toggle() { isOn ? turnOff(.hotkey) : turnOn() }
@@ -76,6 +93,7 @@ enum OffReason: String {
             if !isOn { holdActive = false; controller.holdRightOption = false; holdWaitRelease = true }
         } else if !down, holdActive {
             if NSEvent.pressedMouseButtons & 1 != 0 { return } // 긋는 도중이면 손을 뗀 뒤에 끈다
+            if controller.textEntry.isOpen { return }          // 글자를 입력하는 중이면 확정·취소한 뒤에 끈다 (⌥를 뗀 손으로 친다)
             turnOff(.hold)
         }
     }
@@ -105,6 +123,10 @@ enum OffReason: String {
 
     func turnOff(_ reason: OffReason) {
         guard isOn else { return }
+        // 입력하던 글자: 그린 것을 남기고 끄면(F9 등) 쓴 데까지 남기고, 지우고 끄면(esc·위젯 버튼 등) 버린다
+        turningOff = true
+        controller.textEntry.finish(commit: !reason.clearsInk)
+        turningOff = false
         stopWatching()
         controller.finishSession(clear: reason.clearsInk)
         // 드로잉·막기 키 단축키를 반드시 푼다 (안 풀리면 시스템 전체에서 그 글자를 못 친다)

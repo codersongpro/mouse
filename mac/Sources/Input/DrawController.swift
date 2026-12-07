@@ -72,6 +72,10 @@ enum PenKind { case normal, laser, rainbow }
     var badgeText: String? { badge?.text }
     // 판에 직접 그리는 붓 동그라미 (UI/BrushCursor.swift)
     var cursorImage: NSImage?
+    // 글자 쓰기 (T): 누른 자리에 입력칸(UI/TextEntry.swift)을 띄우고, 확정하면 글자를 획처럼 목록에 넣는다
+    var textArmed = false   // T를 눌러 다음 클릭을 기다리는 중
+    let textEntry = TextEntry()
+    var onTextEditing: (Bool) -> Void = { _ in } // 입력칸이 열리고 닫힐 때 (DrawSession이 드로잉 키를 풀고 다시 잡는다)
 
     init(state: AppState) {
         self.state = state
@@ -141,7 +145,9 @@ enum PenKind { case normal, laser, rainbow }
     // 실제 포인터 아래 창으로 판단한다: 판이면 붓 동그라미와 숨긴 커서, 위젯·캡처 화면·시스템 창이면 화살표
     func syncPointer(_ target: PointerTarget? = nil) {
         guard isOn else { return }
-        let t = target ?? currentPointerTarget(boards: Set(surface.windowNumbers), statusItemFrame: statusItemFrame())
+        // 글자 입력칸 위에서는 평소 화살표(글상자 안에서는 I자)를 보인다 — 입력칸은 판보다 위에 떠서 붓 동그라미를 가린다
+        let t = target ?? (textEntry.contains(NSEvent.mouseLocation) ? .widget
+                           : currentPointerTarget(boards: Set(surface.windowNumbers), statusItemFrame: statusItemFrame()))
         let over = t == .board
         guard over != mouseInside else { return }
         mouseInside = over
@@ -155,6 +161,7 @@ enum PenKind { case normal, laser, rainbow }
         penStep = config.drawStep; eraserStep = config.eraserStep
         pen = .normal
         rainbowColor = false
+        textArmed = false
     }
 
     // 설정 창의 드로잉 진하기([Draw] Opacity)는 판 전체에 곱하지 않고 **긋기 시작할 때의 선 진하기**로만 쓴다.
@@ -173,6 +180,7 @@ enum PenKind { case normal, laser, rainbow }
             board = 0
         }
         cancelLive()
+        textArmed = false
         laser = []; laserLive = nil
         stopLaserTimer()
         model.noteOff()
@@ -242,6 +250,18 @@ enum PenKind { case normal, laser, rainbow }
         if statusClick(right || e.modifierFlags.contains(.control)) {
             // 드로잉이 꺼졌으면 판이 사라져 뗄 때의 mouseUp이 오지 않으므로 무시 표시를 남기지 않는다 (남으면 다음 드로잉의 첫 획이 안 그려진다)
             if isOn { if right { ignoreRightUp = true } else { ignoreLeftUp = true } }
+            return
+        }
+        // 글자 쓰기: 입력칸이 떠 있으면 그 밖(판)을 누른 것이므로 확정한다. T를 눌러 두었으면 그 자리에 입력칸을 연다.
+        // 어느 쪽이든 이 클릭으로는 긋지 않는다.
+        if textEntry.isOpen {
+            textEntry.finish(commit: true)
+            if right { ignoreRightUp = true } else { ignoreLeftUp = true }
+            return
+        }
+        if textArmed, !right, !optionErases(e.modifierFlags) {
+            ignoreLeftUp = true
+            beginText(at: p)
             return
         }
         moveMouse(p)
@@ -485,6 +505,29 @@ enum PenKind { case normal, laser, rainbow }
         }
         live = nil; erasing = false; rightDown = false; held = []
         ignoreRightUp = false; ignoreLeftUp = false
+    }
+
+    // ---------- 글자 쓰기 (T) ----------
+    // p = 첫 줄의 왼쪽 끝, 세로 가운데 (I자 커서 가운데). 색·진하기·크기는 지금 펜을 따른다. 확정하면 보통 펜으로 돌아온다.
+    func beginText(at p: CGPoint) {
+        textArmed = false
+        let size = textPt(penStep), ink = rgb, inkAlpha = alpha
+        onTextEditing(true)
+        textEntry.begin(at: p, fontSize: size, rgb: ink) { [weak self] text, topLeft in
+            guard let self else { return }
+            if let text, self.isOn { self.commitText(text, topLeft: topLeft, size: size, rgb: ink, alpha: inkAlpha) }
+            self.onTextEditing(false)
+            self.updateCursor()
+        }
+        updateCursor()
+    }
+
+    func commitText(_ s: String, topLeft: CGPoint, size: CGFloat, rgb: UInt32, alpha: CGFloat) {
+        let box = inkTextSize(s, size: size)
+        commit(InkItem(kind: .text, points: [CGPoint(x: topLeft.x, y: topLeft.y - box.height), CGPoint(x: topLeft.x + box.width, y: topLeft.y)],
+                       width: 2, rgb: rgb, alpha: alpha, text: s, fontSize: size))
+        lastArrow = nil
+        Log.log("DRAW", "text chars=\(s.count) size=\(Int(size))")
     }
 
     // ---------- 목록 다루기 ----------

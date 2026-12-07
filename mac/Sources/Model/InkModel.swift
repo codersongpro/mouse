@@ -7,7 +7,7 @@ import Foundation
 // 이 파일은 AppKit 없이 돈다.
 
 struct InkItem {
-    enum Kind { case stroke, erase, clear }
+    enum Kind { case stroke, erase, clear, text }
     var kind: Kind
     var points: [CGPoint] = []
     var width: CGFloat = 1
@@ -15,6 +15,9 @@ struct InkItem {
     var alpha: CGFloat = 1
     var hues: [CGFloat]? = nil // 무지개 펜: 점마다 색상(0~360)
     var head: [CGPoint]? = nil // 화살표 머리: 채운 삼각형의 세 점 (Windows와 같다). 무지개는 몸통이 끝난 색으로 채운다.
+    // 글자 (T): points = [왼쪽 아래, 오른쪽 위] — 글자 상자의 두 모서리. 그래서 bounds·옮기기(translate)가 획과 똑같이 된다.
+    var text: String? = nil
+    var fontSize: CGFloat = 0
 
     var bounds: CGRect {
         guard let f = points.first else { return .null }

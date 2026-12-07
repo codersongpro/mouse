@@ -14,6 +14,11 @@ let ERASER_BASE_PX: CGFloat = 10.0, ERASER_STEP_RATIO: CGFloat = 1.5
 func penPx(_ step: Int) -> CGFloat { PEN_BASE_PX * pow(PEN_STEP_RATIO, CGFloat(max(1, min(STEP_MAX, step)) - 1)) }
 func eraserPx(_ step: Int) -> CGFloat { ERASER_BASE_PX * pow(ERASER_STEP_RATIO, CGFloat(max(1, min(STEP_MAX, step)) - 1)) }
 
+// ---------- 글자 쓰기 (드로잉 중 T) ----------
+// 글자 크기는 펜 굵기 단계를 따른다: 20 · 24 · 29 · 35 · 41 · 50 · 60 · 72 · 86 · 103pt (기본 5단계 = 41pt, ahk TEXT_BASE_PX와 같다)
+let TEXT_BASE_PX: CGFloat = 20, TEXT_STEP_RATIO: CGFloat = 1.2
+func textPt(_ step: Int) -> CGFloat { (TEXT_BASE_PX * pow(TEXT_STEP_RATIO, CGFloat(max(1, min(STEP_MAX, step)) - 1))).rounded() }
+
 
 // ---------- 굵기·진하기 숫자 배지 ----------
 // Windows는 30×24. 맥은 "100%"까지 들어가야 해서 너비는 글자에 맞춰 늘리고 최소만 34로 둔다.

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// "드로잉 모드 단축키 보기": 맥 자판 그림. 줄마다 역할이 같다 — 숫자 줄 = 색, Q 줄 = 칠판, A 줄 = 특수 펜, Z 줄 = 도형.
+// "드로잉 모드 단축키 보기": 맥 자판 그림. 줄마다 역할이 같다 — 숫자 줄 = 색, Q 줄 = 칠판(T = 글자), A 줄 = 특수 펜, Z 줄 = 도형.
 // 오른쪽 아래 화살표: ← → = 굵기, ↑ ↓ = 진하기 (Windows 그림의 Delete 아래 화살표 묶음과 같은 뜻).
 // 색은 늘 지금 설정의 색이다 (설정에서 3번을 바꾸고 다시 열면 새 색). 키 표(KeyMap)와 설정이 바뀌면 이 그림도 따라가도록
 // 역할 글은 한곳(KeyboardLayout)에 모았다.
@@ -13,8 +13,8 @@ import SwiftUI
 enum KeyboardLayout {
     enum Group: CaseIterable {
         case color, board, shape, size, alpha, clear, pen
-        var title: String { switch self { case .color: "색 바꾸기"; case .board: "칠판"; case .shape: "도형"; case .size: "선 굵기"; case .alpha: "진하기"; case .clear: "지우기"; case .pen: "특수 펜" } }
-        var keys: String { switch self { case .color: "0 ~ 9"; case .board: "Q W E R"; case .shape: "Z X C · ⇧ ⌃"; case .size: "− = ← →"; case .alpha: "↑ ↓"; case .clear: "delete · esc · ⌥"; case .pen: "A S" } }
+        var title: String { switch self { case .color: "색 바꾸기"; case .board: "칠판"; case .shape: "도형"; case .size: "선 굵기"; case .alpha: "진하기"; case .clear: "지우기"; case .pen: "펜 · 글자" } }
+        var keys: String { switch self { case .color: "0 ~ 9"; case .board: "Q W E R"; case .shape: "Z X C · ⇧ ⌃"; case .size: "− = ← →"; case .alpha: "↑ ↓"; case .clear: "delete · esc · ⌥"; case .pen: "A S T" } }
         var tint: Color { switch self {
             case .color: Color(red: 0.25, green: 0.56, blue: 0.95); case .board: Color(red: 0.2, green: 0.7, blue: 0.45)
             case .shape: Color(red: 0.62, green: 0.4, blue: 0.9); case .size: Color(red: 0.92, green: 0.62, blue: 0.2)
@@ -43,7 +43,7 @@ enum KeyboardLayout {
             case "−", "=", "←", "→": return .size
             case "↑", "↓": return .alpha
             case "delete", "esc", "option": return .clear
-            case "A", "S": return .pen
+            case "A", "S", "T": return .pen
             default: return nil
             }
         }
@@ -66,7 +66,8 @@ enum KeyboardLayout {
             Cap(label: "W", role: "흰 칠판", rgb: s.boardColors[0], alpha: s.boardAlphas[0] / 100),
             Cap(label: "E", role: "초록 칠판", rgb: s.boardColors[1], alpha: s.boardAlphas[1] / 100),
             Cap(label: "R", role: "검정 칠판", rgb: s.boardColors[2], alpha: s.boardAlphas[2] / 100),
-        ] + plain("TYUIOP[]") + [mod("\\", 1.5)]
+            Cap(label: "T", role: "글자"),
+        ] + plain("YUIOP[]") + [mod("\\", 1.5)]
         let r3: [Cap] = [mod("caps lock", 1.75), Cap(label: "A", role: "레이저 펜", rgb: s.drawColor, bar: .laser), Cap(label: "S", role: "무지개 펜", bar: .rainbow)]
             + plain("DFGHJKL;'") + [mod("return", 2.25)]
         let shiftL = Cap(label: "shift", role: "원", bar: .ellipse, width: 2.25)
@@ -251,11 +252,11 @@ struct KeyboardView: View {
                 GuideCard(title: "마우스로 그리기", dot: Color(red: 0.25, green: 0.56, blue: 0.95), rows: [
                     (["오른쪽 ⌥", "누른 채", "드래그"], "F9 없이 바로 그리기"),
                     (["드래그"], "자유선 그리기"),
-                    (["⌃", "+", "드래그"], "네모"),
-                    (["⇧", "+", "드래그"], "원"),
+                    (["⌃", "·", "⇧", "+", "드래그"], "네모 · 원"),
                     (["Z X C", "+", "드래그"], "직선 · 물결 · 화살표"),
                     (["화살표 끝", "끌기"], "길이 · 방향 고치기"),
                     (["V", "+", "드래그"], "강조 화살표 (움직임)"),
+                    (["T", "누르고", "클릭"], "그 자리에 글자 쓰기 (return)"),
                     (["Z X C", "+", "⇧", "+", "드래그"], "0° · 45° · 90°로 맞춤"),
                     (["두 손가락 스크롤", "·", "↑ ↓"], "진하게 · 연하게"),
                 ])

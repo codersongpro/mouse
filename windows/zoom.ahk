@@ -458,7 +458,7 @@ ZoomTopHwnds() {
 
 ; 확대 화면 안에 들어가야 하는 우리 창들 (확대 창보다 아래에 있어야 한다)
 ZoomBelowHwnds() {
-    global drawGui, laserGui, boardGui, brushGui, widget, boardPalette
+    global drawGui, laserGui, boardGui, brushGui, widget, boardPalette, textGui
     m := Map()
     for g in [drawGui, laserGui, boardGui, brushGui]
         try m[g.Hwnd] := true
@@ -468,6 +468,8 @@ ZoomBelowHwnds() {
         try m[widget.Hwnd] := true
     if (IsSet(boardPalette) && IsObject(boardPalette)) ; 전자칠판 모드 팔레트도 위젯과 같이
         try m[boardPalette.Hwnd] := true
+    if (IsSet(textGui) && IsObject(textGui)) ; 글자 입력칸도 판서 층처럼 확대된 자리에 보이게
+        try m[textGui.Hwnd] := true
     return m
 }
 

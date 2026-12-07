@@ -175,6 +175,8 @@ extension Golden {
                   ahkNumber("PEN_BASE_PX") == 3 && ahkNumber("PEN_STEP_RATIO") == 1.3 && ahkNumber("ERASER_BASE_PX") == 10
                   && ahkNumber("ERASER_STEP_RATIO") == 1.5 && ahkNumber("STEP_MAX") == Double(STEP_MAX)
                   && ahkNumber("RAINBOW_CYCLE_PX") == Double(RAINBOW_CYCLE_PX))
+            check("ahk와 같음: 글자 쓰기 크기 (TEXT_BASE_PX·TEXT_STEP_RATIO)",
+                  ahkNumber("TEXT_BASE_PX") == Double(TEXT_BASE_PX) && ahkNumber("TEXT_STEP_RATIO") == Double(TEXT_STEP_RATIO))
         } else {
             check("ahk와 같은 값 점검을 건너뜀 (--ahk 없음)", true, "INFO")
         }
@@ -187,6 +189,28 @@ extension Golden {
             let a = s.image().flatMap(rgba), b = s.image().flatMap(rgba)
             check("같은 목록은 늘 같은 그림 (renderScene은 순수함)", a != nil && a == b)
             resetSettings()
+        }
+
+        // 글자 쓰기 (T): T는 켜고 끄는 키, 확정한 글자는 획처럼 목록에 들어가 그림에 남고 ⌘Z로 되돌아간다
+        do {
+            let s = Sim()
+            s.key(17)
+            let armed = s.d.textArmed
+            s.key(17)
+            let disarmed = !s.d.textArmed
+            s.key(17); s.key(0) // T 다음 A(레이저 펜)를 고르면 글자 쓰기는 그만둔다
+            let byPen = !s.d.textArmed
+            let blank = s.image().flatMap(rgba)
+            s.d.commitText("가A\n둘째 줄", topLeft: s.P(60, 60), size: textPt(5), rgb: 0xFF0000, alpha: 1)
+            let item = s.d.items.last
+            let drawn = s.image().flatMap(rgba)
+            s.d.undo()
+            let undone = s.image().flatMap(rgba)
+            check("글자 쓰기: T로 켜고 끄며, 펜을 고르면 그만둠", armed && disarmed && byPen)
+            check("글자 쓰기: 확정한 글자가 두 줄 상자로 목록에 들어가 그림에 남고 ⌘Z로 되돌아감",
+                  item?.kind == .text && (item?.bounds.height ?? 0) > textPt(5) * 2 && blank != nil && drawn != blank && undone == blank,
+                  "상자 \(item.map { "\(Int($0.bounds.width))x\(Int($0.bounds.height))" } ?? "-")")
+            check("글자 크기: 굵기 단계를 따름 (1단계 20 · 5단계 41 · 10단계 103)", textPt(1) == 20 && textPt(5) == 41 && textPt(10) == 103)
         }
     }
 }

@@ -11,6 +11,10 @@ extension DrawController {
         if erasing || rightDown || optionHeld {
             d = eraserPx(eraserStep)
             img = eraserRingImage(diameter: d, ring: currentEraserRing)
+        } else if textArmed {
+            // 글자 쓰기(T): 쓸 글자 높이만 한 I자
+            d = textPt(penStep)
+            img = textCursorImage(height: d, fill: color(rgb))
         } else if pen == .laser {
             d = max(penPx(penStep), LASER_MIN_WIDTH) * laserGlowMaxMul
             img = laserCursorImage(side: d, base: color(rgb), rainbowGlowHue: rainbowColor ? rainbowHue : nil)
@@ -58,6 +62,24 @@ func brushCursorImage(diameter d: CGFloat, fill: NSColor) -> NSImage {
     return NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
         fill.setFill()
         NSBezierPath(ovalIn: NSRect(x: (side - d) / 2, y: (side - d) / 2, width: d, height: d)).fill()
+        return true
+    }
+}
+
+// 글자 쓰기 커서: I자. 어느 바탕에서도 보이게 대비되는 테두리를 먼저 굵게 긋는다.
+func textCursorImage(height h: CGFloat, fill: NSColor) -> NSImage {
+    let side = ceil(h) + 4
+    let rgb = rgbOf(fill)
+    let dark = (Double((rgb >> 16) & 0xFF) * 299 + Double((rgb >> 8) & 0xFF) * 587 + Double(rgb & 0xFF) * 114) / 1000 < 128
+    return NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
+        let c = side / 2, half = max(4, h / 2 - 2), serif = max(3, h / 6)
+        let p = NSBezierPath()
+        p.move(to: NSPoint(x: c, y: c - half)); p.line(to: NSPoint(x: c, y: c + half))
+        p.move(to: NSPoint(x: c - serif, y: c - half)); p.line(to: NSPoint(x: c + serif, y: c - half))
+        p.move(to: NSPoint(x: c - serif, y: c + half)); p.line(to: NSPoint(x: c + serif, y: c + half))
+        p.lineCapStyle = .round
+        (dark ? NSColor.white : NSColor.black).setStroke(); p.lineWidth = 4; p.stroke()
+        fill.setStroke(); p.lineWidth = 2; p.stroke()
         return true
     }
 }

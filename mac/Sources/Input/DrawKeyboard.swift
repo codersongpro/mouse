@@ -21,8 +21,13 @@ extension DrawController {
         case 53: requestOff(.esc)                                  // Esc
         case 51, 117: clearAll()                                   // delete / 앞으로 지우기
         case 6, 7, 8, 9: if !isRepeat { held.insert(k) }           // Z X C V: 누르고 있는 동안 도형 (V = 강조 화살표)
-        case 0: pen = .laser; updateCursor()                       // A
-        case 1: pen = .rainbow; rainbowColor = true; updateCursor() // S (이 뒤에 A를 누르면 무지개 레이저)
+        case 0: pen = .laser; textArmed = false; updateCursor()                       // A
+        case 1: pen = .rainbow; rainbowColor = true; textArmed = false; updateCursor() // S (이 뒤에 A를 누르면 무지개 레이저)
+        case 17:                                                   // T: 글자 쓰기 (한 번 더 누르면 그만둔다)
+            guard !isRepeat, !textEntry.isOpen else { break }
+            textArmed.toggle()
+            if textArmed { showBadge("글자") }
+            updateCursor()
         case 12: board = 0; surface.invalidateAll(); updateCursor()        // Q
         case 13: board = 1; surface.invalidateAll(); updateCursor()        // W
         case 14: board = 2; surface.invalidateAll(); updateCursor()        // E

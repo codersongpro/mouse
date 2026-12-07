@@ -16,10 +16,10 @@ enum KeyMap {
 
     static let escCode = 53
     static let digits: [Int] = [18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 83, 84, 85, 86, 87, 88, 89, 91, 92, 82]
-    static let letters: [Int] = [12, 13, 14, 15, 0, 1]   // Q W E R A S
+    static let letters: [Int] = [12, 13, 14, 15, 0, 1, 17]   // Q W E R A S T
     static let edits: [Int] = [51, 117, escCode]         // delete, 앞으로 지우기, Esc
 
-    // 드로잉 묶음: 지금 92개. 오른쪽 ⌥를 누르는 동안 드로잉(DrawSession.holdBegin)에서도 같은 키를 쓰도록
+    // 드로잉 묶음: 지금 94개. 오른쪽 ⌥를 누르는 동안 드로잉(DrawSession.holdBegin)에서도 같은 키를 쓰도록
     // 글자·숫자·지우기 키와 Z X C V는 ⌥가 붙은 조합도 함께 잡는다 (⌥가 붙은 글자가 앞 앱에 쳐지지 않게).
     static let drawKeys: [DrawKey] = {
         var k: [DrawKey] = []

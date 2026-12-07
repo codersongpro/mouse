@@ -24,6 +24,20 @@ func hueColor(_ h: CGFloat) -> CGColor {
     return CGColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
 }
 
+// ---------- 글자 (드로잉 중 T) ----------
+// 입력칸(UI/TextEntry.swift)과 판이 같은 글꼴·같은 줄 나눔을 쓰도록 한곳에 둔다.
+func inkTextFont(_ size: CGFloat) -> NSFont { NSFont.systemFont(ofSize: size, weight: .bold) }
+
+func inkTextAttributed(_ s: String, size: CGFloat, rgb: UInt32) -> NSAttributedString {
+    NSAttributedString(string: s, attributes: [.font: inkTextFont(size), .foregroundColor: color(rgb)])
+}
+
+// 글자 상자의 크기 (여러 줄). 굵은 글자가 조금 넘쳐도 잘리지 않게 너비에 여유를 둔다.
+func inkTextSize(_ s: String, size: CGFloat) -> CGSize {
+    let r = inkTextAttributed(s, size: size, rgb: 0).boundingRect(with: CGSize(width: 100_000, height: 100_000), options: [.usesLineFragmentOrigin])
+    return CGSize(width: ceil(r.width + size * 0.2), height: ceil(r.height) + 2)
+}
+
 // ---------- 획 하나 ----------
 // 반투명한 획은 먼저 불투명하게 그린 뒤 통째로 한 번에 옅게 얹는다 —
 // 그래야 한 획 안에서 같은 자리를 여러 번 지나가도 이음매가 진해지지 않는다.
@@ -41,6 +55,17 @@ func renderInk(_ item: InkItem, in ctx: CGContext) {
     case .erase:
         ctx.setBlendMode(.clear)
         strokePoints(item.points, width: item.width, in: ctx)
+    case .text:
+        // points = [왼쪽 아래, 오른쪽 위]. 반투명이면 글자 전체를 한 번에 옅게 얹는다 (획과 같다)
+        guard let s = item.text, item.points.count == 2 else { break }
+        let a = item.points[0], b = item.points[1]
+        let translucent = item.alpha < 1
+        if translucent { ctx.setAlpha(item.alpha); ctx.beginTransparencyLayer(auxiliaryInfo: nil) }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        inkTextAttributed(s, size: item.fontSize, rgb: item.rgb).draw(in: CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
+        NSGraphicsContext.restoreGraphicsState()
+        if translucent { ctx.endTransparencyLayer() }
     case .stroke:
         let translucent = item.alpha < 1
         if translucent {
