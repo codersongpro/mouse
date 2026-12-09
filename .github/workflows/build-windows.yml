@@ -83,7 +83,8 @@ jobs:
         timeout-minutes: 3
         run: |
           $p = Start-Process $env:AHK_EXE -ArgumentList '/ErrorStdOut=UTF-8', "$PWD\windows\test-apprules.ahk" `
-            -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\apprules.log" -RedirectStandardError "$env:RUNNER_TEMP\apprules.err"
+            -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\apprules.log" -RedirectStandardError "$env:RUNNER_TEMP\apprules.err"
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "(90초 안에 끝나지 않아 멈춤)" }
           Get-Content "$env:RUNNER_TEMP\apprules.log", "$env:RUNNER_TEMP\apprules.err" -Encoding utf8 -ErrorAction SilentlyContinue
           if ($p.ExitCode -eq 3) { Write-Host "::warning::빌드 서버에서 시험 창을 앞에 띄우지 못해 단축키 규칙 시험을 건너뛰었습니다" }
           elseif ($p.ExitCode -ne 0) { throw "Per-app hotkey rule test failed ($($p.ExitCode))" }

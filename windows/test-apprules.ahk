@@ -7,6 +7,9 @@
 #SingleInstance Off
 #Include %A_ScriptDir%\apprules.ahk
 
+; 실행 중 오류가 나면 창을 띄우지 말고(빌드 서버가 멈춘다) 적고 끝낸다
+OnError((e, *) => (FileAppend("ERROR: " e.Message " (" e.What ", line " e.Line ")`n", "*"), ExitApp(2)))
+
 SETTINGS_PATH := A_Temp "\classzoom-apprules-test.ini"
 hits := Map(), got := Map(), featureOn := false
 appRuleIsOn := (name) => featureOn
@@ -15,12 +18,15 @@ Act(name, *) {
     global hits
     hits[name] := (hits.Has(name) ? hits[name] : 0) + 1
 }
-OnKey(wParam, *) {
+OnKey(wParam, lParam, msg, *) {
     global got
     got[wParam] := true
+    if (msg = 0x104)
+        return 0 ; F10을 시험 창의 메뉴 모드로 넘기지 않는다 (메뉴 고리에 갇혀 시험이 멈춘다)
 }
 OnMessage(0x100, OnKey) ; WM_KEYDOWN
 OnMessage(0x104, OnKey) ; WM_SYSKEYDOWN (F10은 이것으로 온다)
+OnMessage(0x105, (*) => 0) ; WM_SYSKEYUP도 메뉴 모드로 넘기지 않는다
 
 g := Gui("+AlwaysOnTop", "ClassZoom apprules test")
 ed := g.AddEdit("w300 h80")
@@ -31,6 +37,7 @@ if !WinWaitActive(g, , 3) {
     ExitApp(3)
 }
 ed.Focus()
+FileAppend("start`n", "*")
 self := StrLower(WinGetProcessName(g))
 
 ; 이름, 조합, 삼킴 여부(HOTKEY_NO_PASS), 보낼 키, 가상 키 코드
@@ -70,7 +77,5 @@ for c in cases {
             . " acted=" acted "/" want[1] " passed=" passed "/" want[2] "`n", "*")
     }
 }
-; F10이 연 메뉴 모드가 남아 있으면 닫는다
-Send("{Esc}")
 FileAppend(fail ? "FAILED " fail "`n" : "ALL PASSED`n", "*")
 ExitApp(fail ? 1 : 0)
