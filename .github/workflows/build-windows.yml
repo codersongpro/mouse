@@ -77,6 +77,17 @@ jobs:
           Get-Content validate.log -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "Script validation failed ($($p.ExitCode))" }
 
+      # 프로그램별 단축키 규칙(apprules.ahk): 시험 창에 키를 실제로 보내, 규칙마다 ClassZoom이 동작하는지와
+      # 키가 앞 프로그램에 넘어가는지 확인한다. 빌드 서버가 창을 앞에 띄우지 못하면 경고만 남긴다.
+      - name: Test per-app hotkey rules
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process $env:AHK_EXE -ArgumentList '/ErrorStdOut=UTF-8', "$PWD\windows\test-apprules.ahk" `
+            -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\apprules.log" -RedirectStandardError "$env:RUNNER_TEMP\apprules.err"
+          Get-Content "$env:RUNNER_TEMP\apprules.log", "$env:RUNNER_TEMP\apprules.err" -Encoding utf8 -ErrorAction SilentlyContinue
+          if ($p.ExitCode -eq 3) { Write-Host "::warning::빌드 서버에서 시험 창을 앞에 띄우지 못해 단축키 규칙 시험을 건너뛰었습니다" }
+          elseif ($p.ExitCode -ne 0) { throw "Per-app hotkey rule test failed ($($p.ExitCode))" }
+
       # 녹화 도우미: .NET Framework 4의 C# 컴파일러(Windows에 기본 포함)로 빌드한다
       - name: Build recorder helper
         run: |

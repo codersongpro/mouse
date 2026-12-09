@@ -166,6 +166,7 @@ HOTKEY_LABELS := Map("Spotlight", "하이라이트", "Draw", "드로잉", "Zoom"
 ; 녹화·캡처 단축키는 앞 프로그램에 넘기지 않고 삼킨다. F10은 대부분의 프로그램에서 메뉴 막대를 여는
 ; 키라서, 넘기면 녹화를 시작·정지할 때마다 앞 프로그램의 메뉴가 열린다. F6도 한글에서 스타일 창을
 ; 여는 키라서 넘기면 그 창이 떠서 캡처에 함께 찍힌다(2026-11-25 사용자 결정: 넘기지 않음).
+; 앞에 띄운 프로그램이 "프로그램별 단축키" 목록에 있으면 그 규칙을 따른다(한글은 처음부터 "한글만" — apprules.ahk).
 HOTKEY_NO_PASS := Map("Record", 1, "RecordPause", 1, "RecordArea", 1, "Capture", 1, "CaptureArea", 1, "CaptureScreen", 1, "CaptureScroll", 1)
 ; 나중에 생긴 단축키(캡처 F6 등). 예전에 다른 기능을 이 키로 바꿔 둔 PC에서는 새 기본값이 그 키를 조용히
 ; 가로채지 않도록, 켤 때 겹치면 이쪽을 비워 둔다(LoadSettings). 설정 → 단축키에서 다른 키로 정하면 된다.
@@ -270,6 +271,7 @@ PxToStep(px, basePx, ratio) {
 #Include guide.ahk ; 처음 실행할 때 뜨는 사용 방법 안내 창
 #Include record.ahk ; 화면 녹화 (도우미 classzoom-rec.exe + ffmpeg.exe)
 #Include capture.ahk ; 화면 캡처(F6) + 편집 창
+#Include apprules.ahk ; 프로그램별 단축키 규칙 (한글에서는 F키를 한글에 넘기는 등)
 
 ; ================= 설정값 (settings.ini에서 불러옴, 없으면 기본값) =================
 ; spotOpacity는 0~100(%)로 저장/표시하고, 실제 WinSetTransparent에 쓸 때만 0~255로 환산한다.
@@ -350,6 +352,7 @@ LoadSettings() {
         hotkeyCombos[name] := IsSafeHotkey(combo) ? combo : def
     }
     ; 새로 생긴 단축키가 다른 기능의 키와 겹치면 새 것을 비운다 (다른 기능의 키를 빼앗지 않게)
+    AppRulesLoad(SETTINGS_PATH) ; 프로그램별 단축키 규칙 (apprules.ahk)
     hotkeyBlanked := []
     for name in HOTKEY_LATER
         for other, combo in hotkeyCombos
@@ -4782,8 +4785,11 @@ OpenSettingsWindow(*) {
     ; 한 장이 그 일을 더 잘한다** — 어느 키를 눌러야 하는지 자리로 바로 보이고, 지금 설정된
     ; 색까지 그림 아래에 함께 뜬다. 예전에는 열네 줄짜리 목록이 이 자리에 있었는데, 같은 내용을
     ; 두 군데 적어두면 한쪽만 고쳐져 어긋나기 마련이라 그림 쪽으로 몰았다.
-    btnShortcutGuide := settingsGui.AddButton("x130 y" (y + 50) " w220 h32", "드로잉 모드 단축키 보기")
+    btnShortcutGuide := settingsGui.AddButton("x30 y" (y + 50) " w235 h32", "드로잉 모드 단축키 보기")
     btnShortcutGuide.OnEvent("Click", ShowShortcutGuide)
+    ; 한글처럼 같은 F키를 쓰는 프로그램 앞에서 누가 키를 가질지 (apprules.ahk)
+    btnAppRules := settingsGui.AddButton("x285 y" (y + 50) " w235 h32", "프로그램별 단축키…")
+    btnAppRules.OnEvent("Click", (*) => ShowAppRules(settingsGui.Hwnd))
     chkCaps := settingsGui.AddCheckbox("x30 y" (y + 94) " w20 h20 " (capsHoldOn ? "Checked" : ""), "")
     settingsGui.AddText("x54 y" (y + 95) " w460", "Caps Lock을 누르는 동안 드로잉 (떼면 그림은 화면에 남음)")
     lblCapsHelp := settingsGui.AddText("x54 y" (y + 116) " w460 h36", "Caps Lock + V 끌기 = 강조 화살표.  지우기: Caps Lock + Delete.`n대문자 전환은 Shift + Caps Lock.")
@@ -6185,6 +6191,20 @@ SetWidgetVisible(showWidget) ; 트레이 메뉴 체크 표시까지 시작 상�
 HOTKEY_ACTIONS := Map("Spotlight", ToggleSpotlight, "Draw", ToggleDraw, "Zoom", ToggleZoom
     , "Record", RecToggle, "RecordPause", RecPauseToggle, "RecordArea", RecToggleArea
     , "Capture", CapWindow, "CaptureArea", CapArea, "CaptureScreen", CapScreen, "CaptureScroll", CapScroll)
+; 프로그램별 단축키 규칙(apprules.ahk)이 쓰는 것: 이미 켜진 기능은 "그 프로그램만"인 곳에서도 단축키로 끌 수 있게
+appRuleIsOn := HotkeyFeatureOn
+appRuleLabel := (name) => HOTKEY_LABELS.Has(name) ? HOTKEY_LABELS[name] : name
+appRuleKeyText := HotkeyText
+HotkeyFeatureOn(name) {
+    global spotlightOn, drawOn, zoomOn, recState
+    switch name {
+        case "Spotlight": return spotlightOn
+        case "Draw": return drawOn
+        case "Zoom": return zoomOn
+        case "Record", "RecordPause", "RecordArea": return recState != ""
+    }
+    return false
+}
 
 ; 저장해둔 조합으로 전역 단축키를 켠다. 다른 프로그램이 이미 쓰는 조합이면 등록에 실패하는데,
 ; 시작하자마자 오류 창을 띄우면 수업 중에 곤란하므로 조용히 건너뛴다(위젯과 트레이는 그대로 동작).
@@ -6417,54 +6437,24 @@ HotkeyAppUse(combo) {
 ; combo를 name 동작의 전역 단축키로 등록한다. 성공하면 true.
 ; 이미 등록돼 있던 조합은 먼저 해제해서, 옛 조합이 계속 살아있는 일이 없게 한다.
 ;
-; **키를 삼키지 않고 앞에 있는 프로그램에도 그대로 넘긴다(~).** 예전에는 가로채기만 해서,
-; 한글에서 F8(맞춤법 검사)이 아예 안 먹었다(2026-09-28 제보). 같은 키를 쓰는 프로그램은 셀 수 없이
-; 많아 목록으로 골라낼 수 없으므로, 어디서든 넘겨주고 우리도 함께 동작하게 했다(사용자 결정) —
-; 한글에서 F8을 누르면 맞춤법 검사와 강조 켜기가 함께 일어난다. 강조는 다시 누르면 꺼지니 큰 문제가 아니다.
-; 설정 창과 settings.ini에는 ~ 없이 적고, 실제로 등록할 때만 붙인다.
-;
-; **단, 브라우저가 앞에 있을 때는 넘기지 않는다**(2026-10-30). Edge는 F9가 "몰입형 리더",
-; 파이어폭스는 "읽기 보기"라, HTML 슬라이드에서 F9로 드로잉을 켜면 가끔(글 위주 페이지로 볼 때만)
-; 화면이 읽기 모드로 바뀌었다. 브라우저용 변형을 ~ 없이 따로 둔다 — ~는 변형마다 따로 붙는다
-; (AutoHotkey 문서: "the tilde prefix is allowed to be present on some of a hotkey's variants").
-; **순서가 중요하다**: ~ 붙은 전역 변형을 먼저 만들어야 한다. 브라우저 변형을 먼저 만들면 브라우저가
-; 아닐 때도 키를 삼켰다(키를 보내 시험 창이 받는지 봐서 확인 — 한글 F8 맞춤법 검사가 다시 막힌다).
-IsBrowserActive(*) {
-    static exes := ["msedge.exe", "chrome.exe", "firefox.exe", "whale.exe"]
-    for exe in exes
-        if WinActive("ahk_exe " exe)
-            return true
-    return false
-}
-
+; **보통은 키를 삼키지 않고 앞에 있는 프로그램에도 그대로 넘긴다(~).** 예전에는 가로채기만 해서,
+; 한글에서 F8(맞춤법 검사)이 아예 안 먹었다(2026-09-28 제보). 녹화·캡처 키(HOTKEY_NO_PASS)는 삼킨다.
+; 앞에 띄운 프로그램에 따라 이것을 바꾸는 규칙(브라우저는 ClassZoom만, 한글은 한글만 등)은
+; apprules.ahk에 있다. 설정 창과 settings.ini에는 ~ 없이 적고, 실제로 등록할 때만 붙인다.
 RegisterHotkey(name, combo) {
     global HOTKEY_ACTIONS, hotkeyRegistered, HOTKEY_NO_PASS
     if hotkeyRegistered.Has(name) {
-        old := hotkeyRegistered[name]
-        HotIf()
-        try Hotkey("~" old, , "Off")
-        try Hotkey(old, , "Off")
-        HotIf(IsBrowserActive)
-        try Hotkey(old, , "Off")
+        AppRuleUnregister(hotkeyRegistered[name])
         hotkeyRegistered.Delete(name)
     }
-    HotIf()
     if (combo = "")
         return false
-    ok := false
     try {
-        if HOTKEY_NO_PASS.Has(name) {
-            Hotkey(combo, HOTKEY_ACTIONS[name], "On") ; 녹화 키: 어디서든 삼킨다 (위 HOTKEY_NO_PASS 설명)
-        } else {
-            Hotkey("~" combo, HOTKEY_ACTIONS[name], "On") ; 앞 프로그램에도 넘긴다 (반드시 먼저 — 위 설명)
-            HotIf(IsBrowserActive)
-            Hotkey(combo, HOTKEY_ACTIONS[name], "On") ; 브라우저: 삼킨다
-        }
+        AppRuleRegister(name, combo, HOTKEY_ACTIONS[name], HOTKEY_NO_PASS.Has(name))
         hotkeyRegistered[name] := combo
-        ok := true
+        return true
     }
-    HotIf() ; 실패했어도 다른 Hotkey() 호출이 브라우저 조건에 묶이지 않게 되돌린다
-    return ok ; 키 이름을 알아볼 수 없는 경우 등
+    return false ; 키 이름을 알아볼 수 없는 경우 등
 }
 
 ; 설정 창의 단축키 칸에서 값이 바뀌었을 때 불린다. 문제가 있으면 원래 조합으로 되돌리고
@@ -6496,7 +6486,7 @@ ChangeHotkey(name, combo, ctrl) {
     if (reason = "") {
         appUse := HotkeyAppUse(combo)
         if (appUse != "") {
-            effect := "이 키로 정하면 앞에 띄운 프로그램의 기능도 함께 실행됩니다. (브라우저에서는 ClassZoom 기능만 동작합니다)"
+            effect := "이 키로 정하면 앞에 띄운 프로그램의 기능도 함께 실행됩니다. (프로그램별 단축키에 넣은 프로그램은 거기서 정한 대로 동작합니다)"
             if HOTKEY_NO_PASS.Has(name) ; 녹화 키는 앞 프로그램에 넘기지 않는다
                 effect := "이 키로 정하면 그 프로그램에서는 이 키가 더 이상 동작하지 않습니다."
             if (MsgBox(HotkeyText(combo) "는 " appUse "에도 쓰는 키입니다.`n" effect "`n`n그래도 " HOTKEY_LABELS[name] " 단축키로 정할까요?"
