@@ -165,28 +165,56 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path $out)) { throw "Compile failed ($($p.ExitCode))" }
           Get-Item $out | Format-List Name, Length, VersionInfo
 
-      # 실제로 5초 녹화해 본다 (빌드 서버에는 소리 장치가 없어 화면만 녹화된다)
+      # 실제로 녹화해 본다. 실패하면 빌드를 멈춘다 (FFmpeg이 새 판으로 바뀌어 녹화가 안 되는 exe가 배포된 일이 있다).
+      # GPU 방식(ddagrab)과 GDI 방식(gdigrab)을 함께 돌린다. 중간에 일시정지를 넣어 조각 잇기까지 본다.
       - name: Smoke test recording
-        continue-on-error: true
+        timeout-minutes: 4
         run: |
-          $t = Join-Path $env:RUNNER_TEMP 'rec'
-          New-Item -ItemType Directory -Force $t | Out-Null
-          $out = Join-Path $t 'test.mp4'
-          Set-Content -Path "$t\ctl" -Value 'rec' -NoNewline
-          $p = Start-Process dist\classzoom-rec.exe -PassThru -ArgumentList "--ffmpeg=$PWD\dist\ffmpeg.exe", "--out=$out", "--control=$t\ctl", "--status=$t\status", "--log=$t\log", '--x=0', '--y=0', '--w=640', '--h=480', '--fps=15', '--quality=high', '--mic=1', '--sys=1'
-          Start-Sleep 3
-          Set-Content -Path "$t\ctl" -Value 'pause' -NoNewline
-          Start-Sleep 1
-          Set-Content -Path "$t\ctl" -Value 'rec' -NoNewline
-          Start-Sleep 3
-          Set-Content -Path "$t\ctl" -Value 'stop' -NoNewline
-          $p.WaitForExit(90000) | Out-Null
-          Write-Host "--- status"; Get-Content "$t\status" -ErrorAction SilentlyContinue
-          Write-Host "--- log"; Get-Content "$t\log" -ErrorAction SilentlyContinue
-          if (-not (Test-Path $out)) { Write-Host "::warning::Smoke test produced no video"; exit 1 }
-          Get-Item $out | Format-List Name, Length
-          & dist\ffmpeg.exe -hide_banner -i $out 2>&1 | Select-String 'Duration|Stream'
-          exit 0 # 위 ffmpeg -i는 출력 파일이 없어 늘 1로 끝난다 (정보만 본다)
+          $runs = foreach ($grab in 'auto', 'gdi') {
+            $t = Join-Path $env:RUNNER_TEMP "rec-$grab"
+            New-Item -ItemType Directory -Force $t | Out-Null
+            Set-Content -Path "$t\ctl" -Value 'rec' -NoNewline
+            $p = Start-Process dist\classzoom-rec.exe -PassThru -ArgumentList "--ffmpeg=$PWD\dist\ffmpeg.exe", "--out=$t\test.mp4", "--control=$t\ctl", "--status=$t\status", "--log=$t\log", '--x=0', '--y=0', '--w=640', '--h=480', '--fps=15', '--quality=high', '--mic=1', '--sys=1', "--grab=$grab"
+            @{ grab = $grab; dir = $t; proc = $p }
+          }
+          foreach ($step in @('pause', 5), @('rec', 1), @('stop', 5)) {
+            Start-Sleep $step[1]
+            foreach ($r in $runs) { Set-Content -Path "$($r.dir)\ctl" -Value $step[0] -NoNewline }
+          }
+          $failed = @()
+          foreach ($r in $runs) {
+            $t = $r.dir
+            if (-not $r.proc.WaitForExit(60000)) { $r.proc.Kill() }
+            Write-Host "=== $($r.grab) status"; Get-Content "$t\status" -ErrorAction SilentlyContinue
+            Write-Host "--- log"; Get-Content "$t\log" -ErrorAction SilentlyContinue
+            $done = Select-String -Path "$t\status" -Pattern '^done ' -Quiet -ErrorAction SilentlyContinue
+            $used = (Select-String -Path "$t\log" -Pattern 'grabbing with (\w+)' -ErrorAction SilentlyContinue | Select-Object -Last 1).Matches.Groups[1].Value
+            if ($r.grab -eq 'auto' -and $used -ne 'ddagrab') { Write-Host "::warning::빌드 서버에서 GPU 방식(ddagrab) 녹화를 확인하지 못했습니다" }
+            if (-not $done -or -not (Test-Path "$t\test.mp4")) { $failed += $r.grab; continue }
+            # 끝까지 풀어 보고, 길이가 두 조각을 합친 만큼 되는지 본다
+            $info = & dist\ffmpeg.exe -hide_banner -i "$t\test.mp4" -f null - 2>&1 | Out-String
+            $ok = $LASTEXITCODE -eq 0
+            Write-Host $info
+            if (-not $ok -or $info -notmatch 'Duration: 00:00:(\d+)' -or [int]$Matches[1] -lt 5) { $failed += $r.grab }
+          }
+          if ($failed) { throw "Recording smoke test failed: $($failed -join ', ')" }
+
+      # 빌드 서버에는 소리 장치가 없어 위 시험은 화면만 녹화한다. 도우미가 소리에 쓰는 옵션은 따로 만든 소리로 확인한다.
+      # (ClassZoomRec.cs의 FfmpegInput·amix·aac 인자와 같게 둔다)
+      - name: Test audio arguments
+        timeout-minutes: 1
+        run: |
+          $t = $env:RUNNER_TEMP
+          & dist\ffmpeg.exe -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=2" -ac 2 -f f32le "$t\a.raw"
+          if ($LASTEXITCODE -ne 0) { throw "Test tone failed" }
+          & dist\ffmpeg.exe -hide_banner -loglevel warning -y -f lavfi -i "color=c=black:s=320x240:r=15:d=2" `
+            -f f32le -ar 48000 -ac 2 -i "$t\a.raw" -f f32le -ar 48000 -ac 2 -i "$t\a.raw" `
+            -filter_complex "[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[a]" -map 0:v -map "[a]" `
+            -c:v h264_mf -b:v 1500000 -pix_fmt nv12 -c:a aac -b:a 160k -ar 48000 -ac 2 -f matroska "$t\audio.mkv"
+          if ($LASTEXITCODE -ne 0) { throw "Audio arguments rejected by FFmpeg" }
+          $info = & dist\ffmpeg.exe -hide_banner -i "$t\audio.mkv" -f null - 2>&1 | Out-String
+          Write-Host $info
+          if ($info -notmatch 'Audio: aac') { throw "No audio track" }
 
       - name: Package zip
         id: pkg

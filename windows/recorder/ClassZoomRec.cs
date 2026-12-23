@@ -185,7 +185,7 @@ namespace ClassZoom
 
         public string FfmpegInput()
         {
-            return "-thread_queue_size 4096 -f f32le -ar " + Rate + " -ac " + Channels + " -i \\\\.\\pipe\\" + PipeName + " ";
+            return "-f f32le -ar " + Rate + " -ac " + Channels + " -i \\\\.\\pipe\\" + PipeName + " ";
         }
 
         // 조각 하나를 시작한다: 파이프를 만들고, FFmpeg이 붙으면 소리를 흘려보낸다
@@ -374,13 +374,14 @@ namespace ClassZoom
 
                 // ---- 조각 하나 녹화 ----
                 string part = Path.Combine(partsDir, "part" + seg.ToString("000") + ".mkv");
+                // 입력에 -thread_queue_size를 붙이지 않는다. FFmpeg 9.1부터 입력 옵션으로 받지 않아 시작하자마자 끝난다.
                 var sb = new StringBuilder("-hide_banner -loglevel warning -y ");
                 if (useDda)
-                    sb.Append("-thread_queue_size 1024 -f lavfi -i \"ddagrab=output_idx=" + ddaIdx + ":framerate=" + fps +
+                    sb.Append("-f lavfi -i \"ddagrab=output_idx=" + ddaIdx + ":framerate=" + fps +
                               ":video_size=" + w + "x" + h + ":offset_x=" + (x - ddaLeft) + ":offset_y=" + (y - ddaTop) +
                               ":draw_mouse=1,hwdownload,format=bgra\" ");
                 else
-                    sb.Append("-thread_queue_size 1024 -f gdigrab -framerate " + fps + " -offset_x " + x + " -offset_y " + y +
+                    sb.Append("-f gdigrab -framerate " + fps + " -offset_x " + x + " -offset_y " + y +
                               " -video_size " + w + "x" + h + " -draw_mouse 1 -i desktop ");
                 int pidSelf = Process.GetCurrentProcess().Id;
                 attempt++;
