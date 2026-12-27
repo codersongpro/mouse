@@ -47,10 +47,10 @@ import SwiftUI
             win.orderOut(nil)
         }
 
-        // 탭마다 그림을 뽑는다 (settings-tab-0~4.png)
-        for t in 0..<5 {
+        // 탭마다 그림을 뽑는다 (settings-tab-0~6.png)
+        for t in SettingsView.pages.indices {
             let v = NSHostingView(rootView: SettingsView(onSave: { true }, onResetWidget: {}, onResetAll: {}, onClose: {}, onQuit: {}, startTab: t))
-            let win = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 560, height: 620), styleMask: [.titled], backing: .buffered, defer: false)
+            let win = NSWindow(contentRect: NSRect(origin: NSPoint(x: 100, y: 100), size: SettingsView.size), styleMask: [.titled], backing: .buffered, defer: false)
             win.contentView = v
             win.orderFront(nil)
             spin(0.5)

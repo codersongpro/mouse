@@ -204,31 +204,31 @@ RecPickQuality() {
     global recAskQuality, SETTINGS_PATH
     choice := ""
     g := Gui("+AlwaysOnTop -MinimizeBox -MaximizeBox +ToolWindow", "ClassZoom — 녹화 화질")
-    g.BackColor := "FFFFFF"
+    g.BackColor := "F1F5F9"
     g.MarginX := 20, g.MarginY := 16
     g.SetFont("s12 bold c1E293B", "Malgun Gothic")
     g.AddText("x20 y16 w360", "어떤 화질로 녹화할까요?")
     g.SetFont("s10 norm c1E293B")
-    opts := [["1080", "1080p  (기본)", "선명하고 파일 크기도 알맞습니다"]
-        , ["720", "720p", "파일이 작습니다. 메일·메신저로 보내기 좋습니다"]
-        , ["source", "원본 해상도", "화면 그대로. 가장 선명하고 파일이 큽니다"]]
+    opts := [["1080", "1080p", "선명하고 파일 크기도 알맞습니다"]
+        , ["720", "720p", "파일이 작아 메일·메신저로 보내기 좋습니다"]
+        , ["source", "원본 해상도", "화면 그대로라 가장 선명하고 파일이 큽니다"]]
     y := 52
     for o in opts {
-        b := g.AddButton("x20 y" y " w150 h44" (A_Index = 1 ? " Default" : ""), o[2])
+        ; 제목과 설명을 버튼 하나에 넣어 어디를 눌러도 고를 수 있다
+        b := UiButton(g.AddButton("x20 y" y " w380 h56" (A_Index = 1 ? " Default" : ""), o[2]), "option"
+            , {back: 0xF1F5F9, desc: o[3], tag: A_Index = 1 ? "기본 · Enter" : ""})
         b.OnEvent("Click", ((v, *) => (choice := v, g.Hide())).Bind(o[1]))
-        g.SetFont("s9 c64748B")
-        g.AddText("x182 y" (y + 13) " w220", o[3])
-        g.SetFont("s10 c1E293B")
-        y += 52
+        y += 64
     }
     ; 저장 위치도 보여 준다 (설정 파일이 바뀌어 낯선 곳·네트워크 폴더로 저장되는 일을 눈으로 확인할 수 있게)
-    g.SetFont("s9 c64748B")
+    g.SetFont("s9 c475569")
     g.AddText("x20 y" (y + 2) " w380", "저장 위치: " RecSaveFolder())
     g.SetFont("s10 c1E293B")
     y += 22
     chk := g.AddCheckbox("x20 y" (y + 4) " w380", "다음부터 묻지 않기 (설정 → 녹화에서 다시 켬)")
     g.OnEvent("Close", (*) => g.Hide())
     g.OnEvent("Escape", (*) => g.Hide())
+    UiHideFocus(g)
     g.Show("Center AutoSize")
     RecExclude(g.Hwnd) ; 이 창은 녹화에 찍히지 않는다
     WinWaitClose("ahk_id " g.Hwnd) ; Hide도 "닫힘"으로 본다
@@ -461,8 +461,8 @@ RecShowPill(r) {
     recPill.SetFont("s11 bold cFFFFFF")
     recPillText := recPill.AddText("x32 y9 w140", "녹화 중 00:00")
     recPill.SetFont("s10 bold cFFFFFF")
-    recPillPause := recPill.AddText("x176 y7 w80 h26 Center +0x200 Background334155", "일시정지")
-    btnStop := recPill.AddText("x262 y7 w56 h26 Center +0x200 BackgroundEF4444", "정지")
+    recPillPause := recPill.AddText("x176 y7 w80 h26 Center +0x200 Background475569", "일시정지")
+    btnStop := recPill.AddText("x262 y7 w56 h26 Center +0x200 BackgroundDC2626", "정지")
     recPillPause.OnEvent("Click", RecPauseToggle)
     btnStop.OnEvent("Click", RecStop)
     ; 녹화 영역 바로 위 가운데 (위에 자리가 없으면 영역 안 위쪽)
@@ -472,6 +472,8 @@ RecShowPill(r) {
     py := (r.y - h - 10 >= mt) ? r.y - h - 10 : r.y + 10
     recPill.Show("NA x" px " y" py " w" w " h" h)
     RoundRegion(recPill.Hwnd, w, h, 20)
+    for c in [recPillPause, btnStop]
+        RoundRegion(c.Hwnd, c = btnStop ? 57 : 81, 27, 12)
     RecExclude(recPill.Hwnd)
     ZoomKeepOrder(true)
 }

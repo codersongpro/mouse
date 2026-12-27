@@ -5,6 +5,7 @@
 ; 끝 코드: 0 = 모두 통과, 1 = 틀린 것이 있음, 3 = 창을 앞에 띄우지 못함(화면 없는 서버)
 #Requires AutoHotkey v2.0
 #SingleInstance Off
+#Include %A_ScriptDir%\ui.ahk
 #Include %A_ScriptDir%\apprules.ahk
 
 ; 실행 중 오류가 나면 창을 띄우지 말고(빌드 서버가 멈춘다) 적고 끝낸다

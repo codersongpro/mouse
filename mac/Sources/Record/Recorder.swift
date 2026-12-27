@@ -57,7 +57,7 @@ import ScreenCaptureKit
     }
 
     // 녹화를 시작할 때마다 화질을 묻는다 (기본 1080p, return = 1080p, esc = 취소).
-    // "다음부터 묻지 않기"를 켜면 고른 화질을 저장하고 다음부터 묻지 않는다 (설정 › 확대·녹화에서 다시 켬).
+    // "다음부터 묻지 않기"를 켜면 고른 화질을 저장하고 다음부터 묻지 않는다 (설정 › 녹화에서 다시 켬).
     private func askQuality() -> Bool {
         let s = Settings.shared
         guard s.recAskQuality else { return true }
@@ -357,6 +357,7 @@ import ScreenCaptureKit
         pause.frame = NSRect(x: 156, y: 6, width: 84, height: 28)
         let stopB = NSButton(title: "정지", target: self, action: #selector(pillStopClicked))
         stopB.bezelStyle = .rounded
+        stopB.bezelColor = color(0xDC2626)
         stopB.frame = NSRect(x: 244, y: 6, width: 64, height: 28)
         [dot, t, pause, stopB].forEach(bg.addSubview)
         p.contentView = bg
@@ -410,7 +411,7 @@ enum RecordError: Error, CustomStringConvertible {
     }
 }
 
-// ---------- 화질 (녹화 시작 창 / 설정 › 확대·녹화 › 화질): 0 720p · 1 1080p(기본) · 2 원본 ----------
+// ---------- 화질 (녹화 시작 창 / 설정 › 녹화 › 화질): 0 720p · 1 1080p(기본) · 2 원본 ----------
 @MainActor func recordQuality() -> Int { Int(max(0, min(2, Settings.shared.recQuality.rounded()))) }
 
 // 1080p는 1920×1080 안으로, 720p는 1280×720 안으로 줄인다 (레티나 화면은 화소가 많아 파일이 금방 커진다)

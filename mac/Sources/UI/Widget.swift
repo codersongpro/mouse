@@ -135,6 +135,15 @@ final class WidgetView: NSView {
             edge.setStroke()
             chip.lineWidth = 1 // 위젯 크기와 상관없이 1px
             chip.stroke()
+            if on { // 색을 구분하기 어려워도 알 수 있게 테두리와 아래쪽 밑줄을 더한다 (Windows와 같음)
+                color(part == .record ? 0xDC2626 : 0x1D4ED8).set()
+                let bw = max(2, WidgetView.px(2))
+                let ring = NSBezierPath(roundedRect: r.insetBy(dx: bw / 2, dy: bw / 2), xRadius: corner, yRadius: corner)
+                ring.lineWidth = bw
+                ring.stroke()
+                let h = max(2, WidgetView.px(2))
+                NSRect(x: r.midX - r.width * 0.18, y: isFlipped ? r.maxY - bw - h - 1 : r.minY + bw + 1, width: r.width * 0.36, height: h).fill()
+            }
             let ir = NSRect(x: r.midX - iconSize / 2, y: r.midY - iconSize / 2, width: iconSize, height: iconSize)
             icons[key]?.draw(in: ir, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
         }

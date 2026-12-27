@@ -276,12 +276,12 @@ final class CaptureEditorWindow: NSWindow {
         let scr = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }) ?? NSScreen.main ?? NSScreen.screens[0]
         let pt = NSSize(width: CGFloat(image.width) / scr.backingScaleFactor, height: CGFloat(image.height) / scr.backingScaleFactor)
         let vf = scr.visibleFrame
-        let size = NSSize(width: min(max(pt.width + 32, 860), vf.width * 0.9), height: min(max(pt.height + 140, 460), vf.height * 0.9))
+        let size = NSSize(width: min(max(pt.width + 32, 900), vf.width * 0.9), height: min(max(pt.height + 140, 460), vf.height * 0.9))
         window = CaptureEditorWindow(contentRect: NSRect(origin: .zero, size: size),
                                      styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         super.init()
         window.title = "ClassZoom 캡처 편집"
-        window.minSize = NSSize(width: 860, height: 420)
+        window.minSize = NSSize(width: 900, height: 420)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
@@ -343,9 +343,13 @@ final class CaptureEditorWindow: NSWindow {
         sizes.selectedSegment = 1
         sizes.target = self; sizes.action = #selector(sizeChanged)
 
-        let row1 = NSStackView(views: [tools, button("되돌리기 (⌘Z)", #selector(undoClicked))])
-        let row2 = NSStackView(views: [colors, sizes, NSView(), button("복사 (⌘C)", #selector(copyClicked)), button("저장 (⌘S)", #selector(saveClicked)),
-                                       button("다른 이름으로…", #selector(saveAsClicked)), button("폴더 열기", #selector(folderClicked))])
+        // 1줄: 그리기 도구(왼쪽) · 내보내기(오른쪽 끝이 저장), 2줄: 색 · 굵기 · 되돌리기 (Windows와 같은 순서)
+        let saveB = button("저장 (⌘S)", #selector(saveClicked))
+        saveB.bezelColor = color(0x2563EB)
+        saveB.contentTintColor = .white
+        let row1 = NSStackView(views: [tools, NSView(), button("폴더 열기", #selector(folderClicked)), button("다른 이름으로…", #selector(saveAsClicked)),
+                                       button("복사 (⌘C)", #selector(copyClicked)), saveB])
+        let row2 = NSStackView(views: [colors, sizes, button("되돌리기 (⌘Z)", #selector(undoClicked))])
         for r in [row1, row2] { r.orientation = .horizontal; r.spacing = 8; r.alignment = .centerY }
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingMiddle
@@ -367,7 +371,7 @@ final class CaptureEditorWindow: NSWindow {
             stack.topAnchor.constraint(equalTo: content.topAnchor), stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             canvas.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 12),
             canvas.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -12),
-            row2.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -12),
+            row1.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -12),
             status.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -12),
         ])
         window.contentView = content

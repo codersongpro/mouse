@@ -80,10 +80,12 @@ ShowUsageGuide(*) {
         b.SetFont("s11 bold c1E293B")
         b.AddText("x78 y" (y - 1) " w150", r[2])
         b.SetFont("s10 bold c1D4ED8")
-        b.AddText("x232 y" (y - 1) " w120 h22 Center +0x200 BackgroundDBEAFE", r[3])
+        key := b.AddText("x232 y" (y - 1) " w120 h22 Center +0x200 BackgroundDBEAFE", r[3])
+        RoundRegion(key.Hwnd, Round(120 * d) + 1, Round(22 * d) + 1, Round(10 * d))
         b.SetFont("s9 norm c475569")
-        b.AddText("x78 y" (y + 22) " w470", r[4])
-        y += InStr(r[4], "`n") ? 72 : 56
+        desc := b.AddText("x78 y" (y + 22) " w470", r[4])
+        desc.GetPos(, , , &dh) ; 글꼴·배율에 따라 줄 수가 달라 실제 높이만큼 내려간다 (설명 끝줄이 가려지지 않게)
+        y += Max(56, 22 + dh + 14)
     }
 
     ; ---- 확대 중 / 그리는 중 ----
@@ -106,7 +108,7 @@ ShowUsageGuide(*) {
         ["1 ~ 9,  0", "색 바꾸기,  기본 색"],
         ["오른쪽 버튼 드래그", "지우개"],
         ["Ctrl + Z  /  Delete", "되돌리기  /  전부 지우기"]])
-    btnKeys := b.AddButton("x24 y" (y + 2) " w200 h30", "드로잉 단축키 전체 보기")
+    btnKeys := UiButton(b.AddButton("x24 y" (y + 2) " w200 h30", "드로잉 단축키 전체 보기"))
     btnKeys.OnEvent("Click", ShowShortcutGuide)
     y += 46
     contentH := y ; 내용 높이 (창 단위)
@@ -131,9 +133,9 @@ ShowUsageGuide(*) {
     g.AddText("x24 y" y " w520 h1 0x10")
     g.SetFont("s10 norm c1E293B")
     chk := g.AddCheckbox("x24 y" (y + 16) " w300 h24 " (showGuideOnStart ? "" : "Checked"), "다음부터 보지 않기")
-    btnOk := g.AddButton("x424 y" (y + 12) " w120 h32 Default", "시작하기")
+    btnOk := UiButton(g.AddButton("x424 y" (y + 12) " w120 h32 Default", "시작하기"), "primary")
     ; 만든 사람 (설정 창 일반 탭과 같은 MAKER_* 값)
-    g.SetFont("s9 norm c94A3B8")
+    g.SetFont("s9 norm c475569")
     g.AddText("x24 y" (y + 54) " w420", "만든 사람 " MAKER_NAME " · " MAKER_SLOGAN)
     g.SetFont("s9 norm c0066CC underline")
     lnkTerms := g.AddText("x444 y" (y + 54) " w100 Right", "저작권 · 이용 약관")
@@ -144,6 +146,7 @@ ShowUsageGuide(*) {
     g.OnEvent("Escape", close)
     if scroll
         g.Opt("+0x200000") ; WS_VSCROLL
+    UiHideFocus(g)
     g.Show("Center w" (570 + (scroll ? Round(DllCall("GetSystemMetrics", "int", 2) / d) : 0)) " h" Round(y + 80))
     GuideScrollSetup(scroll ? g.Hwnd : 0, items, contentH, vpH)
 }

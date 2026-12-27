@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-// 설정 창: 일반·하이라이트·드로잉·위젯·단축키 5개 탭. 움직이면 바로 화면에 반영되고,
+// 설정 창: 왼쪽 메뉴(일반·라이브 줌·하이라이트·드로잉·녹화·위젯·단축키) + 오른쪽 카드. 움직이면 바로 화면에 반영되고,
 // "저장"을 눌러야 다음 실행에도 남는다 (Windows 판과 같음).
 // 칸은 SettingsLayout 표에서 만든다 — 항목표(SettingsSchema)의 모든 키가 여기에 칸이 있는지 자체 점검이 확인한다.
 
@@ -22,16 +22,16 @@ enum SettingsLayout {
     struct KeyRow { let label: String; let color: String; let opacity: String; var step: String? = nil }
 
     static let focus: [Panel] = [
-        Panel(title: "마우스 하이라이트", fields: [
+        Panel(title: "커서 원", fields: [
             Field(id: "Highlight.Color", label: "색상"),
             Field(id: "Highlight.Size", label: "크기", suffix: "px", step: 5),
             Field(id: "Highlight.Opacity", label: "투명도", suffix: "%", step: 5)]),
-        Panel(title: "클릭 효과 (좌클릭)", toggle: "Highlight.ClickEffect", fields: [
+        Panel(title: "왼쪽 클릭 효과", toggle: "Highlight.ClickEffect", fields: [
             Field(id: "Highlight.ClickColor", label: "색상"),
             Field(id: "Highlight.RingThickness", label: "테두리 굵기"),
             Field(id: "Highlight.ClickOpacity", label: "투명도", suffix: "%", step: 5),
             Field(id: "Highlight.ClickSpeed", label: "빠르기")]),
-        Panel(title: "클릭 효과 (우클릭)", toggle: "Highlight.RClickEffect", fields: [
+        Panel(title: "오른쪽 클릭 효과", toggle: "Highlight.RClickEffect", fields: [
             Field(id: "Highlight.RClickColor", label: "색상"),
             Field(id: "Highlight.RClickThickness", label: "테두리 굵기"),
             Field(id: "Highlight.RClickOpacity", label: "투명도", suffix: "%", step: 5),
@@ -56,7 +56,7 @@ enum SettingsLayout {
         Field(id: "Common.WidgetColor", label: "배경색"),
         Field(id: "Common.WidgetOpacity", label: "진하기", suffix: "%", step: 5)])
     // 라이브 줌·녹화 (ClassZoom)
-    static let zoom = Panel(title: "라이브 줌 단계별 배율", fields: [
+    static let zoom = Panel(title: "단계별 배율", fields: [
         Field(id: "Zoom.Level1", label: "1단계", suffix: "%", step: 25),
         Field(id: "Zoom.Level2", label: "2단계", suffix: "%", step: 25),
         Field(id: "Zoom.Level3", label: "3단계", suffix: "%", step: 25)])
@@ -385,7 +385,7 @@ private struct Card<Content: View>: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.10))) // 설정 배경보다 10% 연하게
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor))) // 밝은 화면에서는 흰 카드, 어두운 화면에서는 어두운 카드
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.10)))
     }
 }
@@ -394,6 +394,19 @@ private struct Page<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView { VStack(spacing: 12) { content }.padding(12) }
+            .toggleStyle(.switch) // 켜고 끄는 칸은 모두 스위치로
+    }
+}
+
+// 왼쪽 메뉴 그림: 앱에 든 컬러 아이콘, 없으면 같은 이름의 맥 기본 그림
+private struct MenuIcon: View {
+    let name: String
+    var body: some View {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png"), let img = NSImage(contentsOf: url) {
+            Image(nsImage: img).resizable().interpolation(.high)
+        } else {
+            Image(systemName: name).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -432,27 +445,68 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView(selection: Binding(get: { tab < 0 ? startTab : tab }, set: { tab = $0 })) {
-                general.tabItem { Text("일반") }.tag(0)
-                focus.tabItem { Text("하이라이트") }.tag(1)
-                drawing.tabItem { Text("드로잉") }.tag(2)
-                zoomRecord.tabItem { Text("확대·녹화") }.tag(5)
-                widget.tabItem { Text("위젯") }.tag(3)
-                keys.tabItem { Text("단축키") }.tag(4)
+            HStack(spacing: 0) {
+                sidebar
+                Divider()
+                page.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding([.top, .horizontal], 12)
-
-            HStack {
-                Button("프로그램 종료", action: onQuit).foregroundStyle(.secondary)
+            Divider()
+            // 왼쪽 끝은 종료, 오른쪽 끝은 가장 자주 누르는 저장 (Windows 판과 같은 자리)
+            HStack(spacing: 8) {
+                Button("프로그램 종료", action: onQuit)
                 Spacer()
+                Button("닫기", action: onClose).keyboardShortcut(.cancelAction)
                 Button(saved ? "저장됨" : "저장") { saved = onSave() }
                     .keyboardShortcut(.defaultAction)
-                Button("닫기", action: onClose).keyboardShortcut(.cancelAction)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Self.accent)
             }
             .padding(12)
         }
-        .frame(width: 560, height: 620)
+        .frame(width: Self.size.width, height: Self.size.height)
         .onReceive(s.objectWillChange) { _ in saved = false }
+    }
+
+    // ---- 왼쪽 메뉴 ---- 순서는 기본 단축키 순서(F7 → F10)를 따른다. 화면 캡처는 정할 것이 없어 쪽이 없다.
+    static let size = NSSize(width: 700, height: 620)
+    static let accent = Color(red: 0x25 / 255, green: 0x63 / 255, blue: 0xEB / 255)
+    static let pages: [(title: String, icon: String)] = [
+        ("일반", "icon_settings_color"), ("라이브 줌", "icon_zoom_color"), ("하이라이트", "icon_spotlight_color"), ("드로잉", "icon_draw_color"),
+        ("녹화", "icon_record_color"), ("위젯", "menubar.dock.rectangle"), ("단축키", "keyboard")] // 뒤의 둘은 맥 기본 그림(SF Symbols)
+    private var current: Int { tab < 0 ? startTab : tab }
+
+    private var sidebar: some View {
+        VStack(spacing: 4) {
+            ForEach(Self.pages.indices, id: \.self) { i in
+                Button { tab = i } label: {
+                    HStack(spacing: 8) {
+                        MenuIcon(name: Self.pages[i].icon).frame(width: 20, height: 20)
+                        Text(Self.pages[i].title).fontWeight(i == current ? .semibold : .regular)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12).frame(height: 36)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(i == current ? Self.accent.opacity(0.16) : .clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(i == current ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .frame(width: 148)
+    }
+
+    @ViewBuilder private var page: some View {
+        switch current {
+        case 1: zoom
+        case 2: focus
+        case 3: drawing
+        case 4: record
+        case 5: widget
+        case 6: keys
+        default: general
+        }
     }
 
     // ---- 일반 ----
@@ -558,14 +612,20 @@ struct SettingsView: View {
         }
     }
 
-    // ---- 확대·녹화 ----
-    private var zoomRecord: some View {
+    // ---- 라이브 줌 ----
+    private var zoom: some View {
         Page {
             GroupBoxView(g: SettingsLayout.zoom)
             Card(title: "부드럽게 확대·축소", toggle: flagBinding(SettingsLayout.zoomSmooth)) {
                 Text("끄면 단계가 바로 바뀝니다. 확대 중 ⌃ + 휠로 단계를 오르내리고 esc로 끕니다. 화면은 고정되고 커서를 가장자리 쪽으로 가져가면 그쪽으로 이동합니다.")
                     .font(.callout).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    // ---- 녹화 ----
+    private var record: some View {
+        Page {
             GroupBoxView(g: SettingsLayout.record)
             Card(title: "화질") {
                 Picker("", selection: valueBinding("Record.Quality")) {
@@ -672,7 +732,7 @@ enum HotkeyDisplay {
 
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 620),
+            let w = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size),
                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
             w.title = "ClassZoom 설정"
             w.isReleasedWhenClosed = false

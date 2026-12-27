@@ -888,51 +888,52 @@ CapOpenEditor(pBmp) {
     cap.gui := g
     g.BackColor := "F1F5F9"
     g.SetFont("s10 c1E293B", "Malgun Gothic")
-    ; ---- 1줄: 도구 · 되돌리기 ----
+    page := {back: 0xF1F5F9}
+    btn := (x, y, w, text, kind := "flat") => UiButton(g.AddButton("x" x " y" y " w" w " h30", text), kind, page.Clone())
+    ; ---- 1줄: 그리기 도구 (왼쪽) · 내보내기 (오른쪽 끝, 창 크기를 따라 CapOnSize가 옮긴다) ----
     cap.toolCtrls := Map()
     x := 10
     for t in CAP_TOOLS {
-        c := g.AddText("x" x " y8 w70 h30 Center +0x200 +Border BackgroundFFFFFF", t[2])
+        c := btn(x, 8, 64, t[2], "tool")
         c.OnEvent("Click", CapSetTool.Bind(t[1]))
         cap.toolCtrls[t[1]] := c
-        x += 74
+        x += 68
     }
-    btnUndo := g.AddButton("x" (x + 8) " y8 w110 h30", "되돌리기 (Ctrl+Z)")
-    btnUndo.OnEvent("Click", (*) => CapUndo())
-    ; ---- 2줄: 색 · 굵기 · 복사·저장 ----
-    cap.colorCtrls := []
-    x := 10
-    for i, c in CAP_COLORS {
-        light := ((c >> 16 & 0xFF) * 299 + (c >> 8 & 0xFF) * 587 + (c & 0xFF) * 114) / 1000 > 160
-        sw := g.AddText("x" x " y46 w28 h28 Center +0x200 +Border Background" Format("{:06X}", c), "")
-        sw.SetFont("s11 bold c" (light ? "000000" : "FFFFFF"))
-        sw.OnEvent("Click", CapSetColor.Bind(i))
-        cap.colorCtrls.Push(sw)
-        x += 32
-    }
-    cap.sizeCtrls := []
-    x += 10
-    for i, label in ["가늘게", "보통", "굵게"] {
-        c := g.AddText("x" x " y46 w54 h28 Center +0x200 +Border BackgroundFFFFFF", label)
-        c.OnEvent("Click", CapSetSize.Bind(i))
-        cap.sizeCtrls.Push(c)
-        x += 58
-    }
-    x += 16
-    btnCopy := g.AddButton("x" x " y45 w90 h30", "복사 (Ctrl+C)")
-    btnSave := g.AddButton("x" (x + 94) " y45 w90 h30", "저장 (Ctrl+S)")
-    btnSaveAs := g.AddButton("x" (x + 188) " y45 w100 h30", "다른 이름으로…")
-    btnFolder := g.AddButton("x" (x + 292) " y45 w80 h30", "폴더 열기")
+    btnFolder := btn(500, 8, 76, "폴더 열기")
+    btnSaveAs := btn(580, 8, 104, "다른 이름으로…")
+    btnCopy := btn(688, 8, 60, "복사")
+    btnSave := btn(752, 8, 68, "저장", "primary")
+    cap.right := [[btnSave, 78], [btnCopy, 142], [btnSaveAs, 250], [btnFolder, 330]] ; [버튼, 창 오른쪽 끝에서 왼쪽 변까지]
     btnCopy.OnEvent("Click", (*) => CapCopy())
     btnSave.OnEvent("Click", (*) => CapSave())
     btnSaveAs.OnEvent("Click", (*) => CapSaveAs())
     btnFolder.OnEvent("Click", (*) => CapOpenFolder())
+    ; ---- 2줄: 색 · 굵기 · 되돌리기 ----
+    cap.colorCtrls := []
+    x := 8
+    for i, c in CAP_COLORS {
+        sw := UiButton(g.AddButton("x" x " y44 w32 h32", CAP_COLOR_NAMES[i]), "swatch", {back: 0xF1F5F9, color: c})
+        sw.OnEvent("Click", CapSetColor.Bind(i))
+        cap.colorCtrls.Push(sw)
+        x += 34
+    }
+    cap.sizeCtrls := []
+    x += 12
+    for i, label in ["가늘게", "보통", "굵게"] {
+        c := btn(x, 45, 58, label, "tool")
+        c.OnEvent("Click", CapSetSize.Bind(i))
+        cap.sizeCtrls.Push(c)
+        x += 62
+    }
+    btnUndo := btn(x + 12, 45, 80, "되돌리기")
+    btnUndo.OnEvent("Click", (*) => CapUndo())
     ; ---- 그림판 (static + SS_BITMAP 0xE + SS_NOTIFY 0x100: 마우스를 받는다) ----
     cap.canvas := g.AddText("x10 y84 w200 h200 +0x10E")
     cap.status := g.AddText("x10 y300 w600 h20 c475569", "클립보드에 복사했습니다. 바로 붙여넣기(Ctrl+V)할 수 있습니다.")
     g.OnEvent("Size", CapOnSize)
     g.OnEvent("Close", (*) => CapCloseEditor())
     CapUpdateToolbar()
+    UiHideFocus(g)
 
     ; 창 크기: 그림이 원래 크기로 들어가게, 단 커서가 있는 모니터 작업 영역의 90%까지
     MouseGetPos(&mx, &my)
@@ -966,6 +967,8 @@ CapOnSize(g, minMax, *) {
     DllCall("GetClientRect", "ptr", g.Hwnd, "ptr", rc)
     d := cap.dpi
     w := NumGet(rc, 8, "Int") / d, h := NumGet(rc, 12, "Int") / d
+    for r in cap.right
+        r[1].Move(w - r[2]), r[1].Redraw()
     cap.canvas.Move(10, 84, Max(50, w - 20), Max(50, h - 84 - 30))
     cap.status.Move(10, h - 26, Max(50, w - 20), 20)
     CapLayout()
@@ -1193,16 +1196,12 @@ CapSetSize(i, *) {
 
 CapUpdateToolbar() {
     global cap, CAP_TOOLS
-    for k, c in cap.toolCtrls {
-        c.Opt(k = cap.tool ? "Background93C5FD" : "BackgroundFFFFFF")
-        c.Redraw()
-    }
+    for k, c in cap.toolCtrls
+        UiSetOn(c, k = cap.tool)
     for i, c in cap.colorCtrls
-        c.Value := (i = cap.color) ? "✓" : ""
-    for i, c in cap.sizeCtrls {
-        c.Opt(i = cap.size ? "Background93C5FD" : "BackgroundFFFFFF")
-        c.Redraw()
-    }
+        UiSetOn(c, i = cap.color)
+    for i, c in cap.sizeCtrls
+        UiSetOn(c, i = cap.size)
     for t in CAP_TOOLS
         if (t[1] = cap.tool)
             name := t[2]

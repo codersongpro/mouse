@@ -102,12 +102,13 @@ ShowTermsNotice(owner := 0) {
     g.AddText("x20 y16 w520", "저작권 및 이용 약관")
     g.SetFont("s10 norm c334155")
     ed := g.AddEdit("x20 y+10 w520 h340 ReadOnly -WantReturn +VScroll -E0x200 BackgroundF8FAFC", text)
-    btnWeb := g.AddButton("x20 y+14 w140 h30", "웹에서 보기")
+    btnWeb := UiButton(g.AddButton("x20 y+14 w140 h30", "웹에서 보기"))
     btnWeb.OnEvent("Click", (*) => Run(TERMS_URL))
-    btnOk := g.AddButton("x420 yp w120 h30 Default", "확인")
+    btnOk := UiButton(g.AddButton("x420 yp w120 h30 Default", "확인"), "primary")
     btnOk.OnEvent("Click", (*) => g.Destroy())
     g.OnEvent("Close", (*) => g.Destroy())
     g.OnEvent("Escape", (*) => g.Destroy())
+    UiHideFocus(g)
     g.Show("AutoSize Center")
     ControlFocus(btnOk) ; 글 칸에 커서가 깜빡이지 않게
 }
@@ -267,6 +268,7 @@ PxToStep(px, basePx, ratio) {
 
 ; ================= 라이브 확대 (zoom.ahk) =================
 ; 확대 기능은 따로 떼어 둔 파일에 있다. LoadSettings()가 확대 설정도 읽으므로 그보다 위에서 불러온다.
+#Include ui.ahk ; 모든 창이 같이 쓰는 색·버튼·스위치·카드
 #Include zoom.ahk
 #Include guide.ahk ; 처음 실행할 때 뜨는 사용 방법 안내 창
 #Include record.ahk ; 화면 녹화 (도우미 classzoom-rec.exe + ffmpeg.exe)
@@ -631,15 +633,6 @@ vx := SysGet(76)
 vy := SysGet(77)
 vw := SysGet(78)
 vh := SysGet(79)
-
-; ================= 색상 변환 (RGB -> COLORREF/BGR) =================
-ToBGR(rgb) {
-    r := (rgb >> 16) & 0xFF
-    g := (rgb >> 8) & 0xFF
-    b := rgb & 0xFF
-    return (b << 16) | (g << 8) | r
-}
-HexColor(rgb) => Format("{:06X}", rgb)
 
 ; ================= 판서용 백버퍼 (32bpp, 픽셀 단위 투명도) =================
 bi := Buffer(40, 0)
@@ -4160,15 +4153,15 @@ OnSliderEditKeyDown(wParam, lParam, msg, hwnd) {
 ; 적어 넣겠다는 사람을 100이나 110으로 되돌릴 이유가 없다.
 AddSliderRow(gui, y, labelText, rangeMin, rangeMax, initial, suffixText, onChange, step := 1) {
     global sliderEditHandlers
-    gui.AddText("x30 y" (y + 4) " w70", labelText)
-    btnMinus := gui.AddButton("x100 y" y " w24 h24", "-")
-    sl := gui.AddSlider("x126 y" (y + 2) " w204 Range" rangeMin "-" rangeMax, initial)
-    btnPlus := gui.AddButton("x332 y" y " w24 h24", "+")
-    ed := gui.AddEdit("x360 y" y " w44 h24 Center Number", initial)
+    gui.AddText("x176 y" (y + 4) " w86", labelText)
+    btnMinus := UiButton(gui.AddButton("x264 y" y " w26 h24", "−"))
+    sl := UiSlider(gui.AddSlider("x292 y" y " w214 h24 NoTicks Range" rangeMin "-" rangeMax, initial))
+    btnPlus := UiButton(gui.AddButton("x508 y" y " w26 h24", "+"))
+    ed := gui.AddEdit("x540 y" y " w48 h24 Center Number", initial)
     if suffixText != ""
-        gui.AddText("x410 y" (y + 4) " w40", suffixText)
+        gui.AddText("x594 y" (y + 4) " w38", suffixText)
 
-    apply := (v) => (v := Max(rangeMin, Min(rangeMax, Round(v))), sl.Value := v, ed.Text := v, onChange(v))
+    apply := (v) => (v := Max(rangeMin, Min(rangeMax, Round(v))), sl.Value := v, sl.Redraw(), ed.Text := v, onChange(v))
     snap := (v) => (step > 1) ? Round(v / step) * step : v
     applyFromEdit := () => apply(ed.Text = "" ? rangeMin : Integer(ed.Text))
     sl.OnEvent("Change", (ctrl, *) => apply(snap(ctrl.Value)))
@@ -4200,10 +4193,10 @@ AddAll(basket, items) {
 ; 스크롤 막대는 설정 창 자신의 컨트롤로 둔다 — 그래야 탭을 옮길 때 AutoHotkey가 다른 탭의
 ; 컨트롤처럼 알아서 감춰준다. 반면 창문은 별도의 창이라 탭이 바뀔 때 직접 감춰야 한다
 ; (OpenSettingsWindow의 tabs.OnEvent("Change") 참고).
-PALETTE_X := 22
-PALETTE_Y := 348
-PALETTE_W := 418
-PALETTE_H := 188
+PALETTE_X := 176
+PALETTE_Y := 386
+PALETTE_W := 440
+PALETTE_H := 142
 PALETTE_ROW_H := 34
 palettePanel := ""     ; 창문 (이 크기만큼만 보인다)
 paletteBody := ""      ; 내용 (위아래로 밀린다)
@@ -4250,15 +4243,15 @@ AddPaletteRow(gui, y, label, kind, index) {
     gui.AddProgress("x32 y" (y - 2) " w48 h28 Range0-100 -Smooth c808080", 100)
     swatch := gui.AddProgress("x34 y" y " w44 h24 Range0-100 -Smooth c" HexColor(PaletteColor(kind, index)), 100)
     isDraw := (kind = "draw") ; 숫자키 줄에는 오른쪽에 두께 칸이 더 있어 앞의 칸들을 좁힌다
-    btn := gui.AddButton("x86 y" (y - 2) (isDraw ? " w72" : " w80") " h28", "색 고르기")
+    btn := UiButton(gui.AddButton("x86 y" (y - 2) (isDraw ? " w72" : " w80") " h28", "색 고르기"))
     btn.OnEvent("Click", (*) => (
         picked := ChooseColorDialog(PaletteColor(kind, index), gui.Hwnd),
         (picked >= 0) ? (SetPaletteColor(kind, index, picked), swatch.Opt("c" HexColor(picked))) : ""
     ))
-    sl := gui.AddSlider((isDraw ? "x162" : "x174") " y" (y + 2) (isDraw ? " w98" : " w142") " Range5-100", PaletteAlpha(kind, index))
+    sl := UiSlider(gui.AddSlider((isDraw ? "x162" : "x174") " y" y (isDraw ? " w98" : " w142") " h24 NoTicks Range5-100", PaletteAlpha(kind, index)))
     ed := gui.AddEdit((isDraw ? "x264" : "x322") " y" y " w44 h24 Center Number", PaletteAlpha(kind, index))
     gui.AddText((isDraw ? "x312" : "x370") " y" (y + 4) " w20", "%")
-    apply := (v) => (v := Max(5, Min(100, Round(v))), sl.Value := v, ed.Text := v, SetPaletteAlpha(kind, index, v))
+    apply := (v) => (v := Max(5, Min(100, Round(v))), sl.Value := v, sl.Redraw(), ed.Text := v, SetPaletteAlpha(kind, index, v))
     sl.OnEvent("Change", (ctrl, *) => apply(Round(ctrl.Value / 5) * 5))
     ed.OnEvent("LoseFocus", (*) => apply(ed.Text = "" ? 5 : Integer(ed.Text)))
     sliderEditHandlers[ed.Hwnd] := () => apply(ed.Text = "" ? 5 : Integer(ed.Text))
@@ -4283,32 +4276,29 @@ BuildPalettePanel(parentGui) {
     global PALETTE_X, PALETTE_Y, PALETTE_W, PALETTE_H, PALETTE_ROW_H
     global DRAW_COLORS, BOARD_KEYS, BOARD_COLOR_DEFAULTS, paletteBar, palettePageX, palettePageY
     pageHwnd := DllCall("GetParent", "ptr", paletteBar.Hwnd, "ptr")
-    ; 설정 창 기준으로 잡아둔 자리(PALETTE_X/Y)를 그 창 기준으로 옮긴다
+    ; 설정 창 기준으로 잡아둔 자리(PALETTE_X/Y)를 그 창 기준의 실제 픽셀로 옮긴다
     pt := Buffer(8, 0)
-    NumPut("Int", PALETTE_X, pt, 0)
-    NumPut("Int", PALETTE_Y, pt, 4)
+    NumPut("Int", Round(PALETTE_X * A_ScreenDPI / 96), pt, 0)
+    NumPut("Int", Round(PALETTE_Y * A_ScreenDPI / 96), pt, 4)
     DllCall("ClientToScreen", "ptr", parentGui.Hwnd, "ptr", pt)
     DllCall("ScreenToClient", "ptr", pageHwnd, "ptr", pt)
     palettePageX := NumGet(pt, 0, "Int")
     palettePageY := NumGet(pt, 4, "Int")
     ; 0x4000000 = WS_CLIPSIBLINGS — 옆에 있는 컨트롤들과 서로의 자리를 침범하지 않게 한다
     palettePanel := Gui("+Parent" pageHwnd " -Caption +0x4000000")
-    palettePanel.BackColor := "F2F2F2"
+    palettePanel.BackColor := "FFFFFF"
     paletteBody := Gui("+Parent" palettePanel.Hwnd " -Caption")
-    paletteBody.BackColor := "F2F2F2"
+    paletteBody.BackColor := "FFFFFF"
     paletteBody.SetFont("s10", "Malgun Gothic")
 
-    y := 6
-    head := paletteBody.AddText("x6 y" y " w400", "단축키(드로잉)               투명도                          두께(1~10)")
-    head.SetFont("s9 c666666")
-    y += 24
+    y := 4
     loop DRAW_COLORS.Length {
         AddPaletteRow(paletteBody, y, String(A_Index), "draw", A_Index)
         y += PALETTE_ROW_H
     }
-    y += 10
-    head2 := paletteBody.AddText("x6 y" y " w400", "단축키(칠판)")
-    head2.SetFont("s9 c666666")
+    y += 6
+    head2 := paletteBody.AddText("x6 y" y " w400", "칠판 배경 (W·E·R)")
+    head2.SetFont("s9 c475569")
     y += 24
     for index, pair in BOARD_KEYS {
         if (BOARD_COLOR_DEFAULTS[index] < 0) ; Q(투명)는 바꿀 것이 없다
@@ -4320,20 +4310,27 @@ BuildPalettePanel(parentGui) {
     paletteScroll := 0
     paletteMax := Max(0, paletteContentH - PALETTE_H)
     paletteBody.Show("NA x0 y0 w" PALETTE_W " h" paletteContentH)
-    palettePanel.Show("NA x" palettePageX " y" palettePageY " w" PALETTE_W " h" PALETTE_H)
+    palettePanel.Show("Hide w" PALETTE_W " h" PALETTE_H)
+    PlacePalettePanel()
     palettePanel.Hide() ; 설정 창은 "일반" 탭에서 열리므로 일단 감춰둔다
+}
+
+; 창문의 자리는 실제 픽셀로 맞춘다 (Gui.Show의 x·y는 디스플레이 배율을 곱하지 않는다)
+PlacePalettePanel() {
+    global palettePanel, palettePageX, palettePageY
+    ; 0 = HWND_TOP (옆 컨트롤들보다 위로) / 0x1 = 크기 유지, 0x10 = 활성화 안 함
+    DllCall("SetWindowPos", "ptr", palettePanel.Hwnd, "ptr", 0
+        , "int", palettePageX, "int", palettePageY, "int", 0, "int", 0, "uint", 0x1 | 0x10)
 }
 
 ; 탭을 옮길 때 창문을 같이 보이고 감춘다 (별도의 창이라 탭 컨트롤이 대신 해주지 않는다)
 ShowPalettePanel(on) {
-    global palettePanel, palettePageX, palettePageY, PALETTE_W, PALETTE_H
+    global palettePanel
     if !palettePanel
         return
     if on {
-        palettePanel.Show("NA x" palettePageX " y" palettePageY " w" PALETTE_W " h" PALETTE_H)
-        ; 옆에 있는 컨트롤들보다 위로 올린다 (0 = HWND_TOP / 0x1 = 크기 유지, 0x2 = 위치 유지, 0x10 = 활성화 안 함)
-        DllCall("SetWindowPos", "ptr", palettePanel.Hwnd, "ptr", 0
-            , "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x1 | 0x2 | 0x10)
+        palettePanel.Show("NA")
+        PlacePalettePanel()
     } else
         palettePanel.Hide()
 }
@@ -4360,7 +4357,8 @@ ScrollPaletteTo(pos) {
     if (pos = paletteScroll || !paletteBody)
         return
     paletteScroll := pos
-    paletteBody.Move(0, -pos) ; 내용을 위로 밀면 아래쪽 줄이 창문에 들어온다
+    ; 내용을 위로 밀면 아래쪽 줄이 창문에 들어온다 (0x15 = 크기·순서 유지, 활성화 안 함)
+    DllCall("SetWindowPos", "ptr", paletteBody.Hwnd, "ptr", 0, "int", 0, "int", -Round(pos * A_ScreenDPI / 96), "int", 0, "int", 0, "uint", 0x15)
     UpdatePaletteScrollBar()
 }
 
@@ -4489,7 +4487,7 @@ ResetAllSettings() {
 ; 라벨 + 색상 견본 + "색상 선택..." 버튼을 한 줄로 만든다. 포인터·클릭효과·드로잉 세 탭이
 ; 같은 모양으로 쓰므로, 탭마다 따로 적지 않고 여기 한 번만 적어둔다.
 AddColorRow(gui, y, target, labelText := "색상") {
-    gui.AddText("x30 y" (y + 4) " w70", labelText)
+    gui.AddText("x176 y" (y + 4) " w86", labelText)
     ; Text 컨트롤의 배경색 지정은 이 창(테마 적용된 일반 창)에서 반영되지 않는 문제가 있어서,
     ; 항상 확실하게 색이 반영되는 진행 막대(Progress) 컨트롤을 꽉 채운 색상 견본으로 쓴다.
     ; Progress 컨트롤은 안쪽 채움 영역이 테두리보다 살짝 안으로 들어가 있어서, 모서리를
@@ -4499,9 +4497,9 @@ AddColorRow(gui, y, target, labelText := "색상") {
     ; **여백을 1px만 주면 안 된다** — Progress는 자기 테두리 안쪽으로 색을 채우기 때문에,
     ; 바깥 1px은 그 컨트롤 자신의 테두리에 먹힌다. 그래서 보이는 회색 두께는 "여백 - 1px"이다.
     ; 여기서는 2px을 줘서 1px 테두리로 보이게 한다(화면을 찍어 픽셀을 세어 맞췄다).
-    gui.AddProgress("x98 y" (y - 2) " w44 h28 Range0-100 -Smooth c808080", 100)
-    swatch := gui.AddProgress("x100 y" y " w40 h24 Range0-100 -Smooth c" HexColor(GetColorOf(target)), 100)
-    btnPick := gui.AddButton("x150 y" (y - 2) " w110 h28", "색상 선택...")
+    gui.AddProgress("x264 y" (y - 2) " w48 h28 Range0-100 -Smooth c808080", 100)
+    swatch := gui.AddProgress("x266 y" y " w44 h24 Range0-100 -Smooth c" HexColor(GetColorOf(target)), 100)
+    btnPick := UiButton(gui.AddButton("x320 y" (y - 2) " w104 h28", "색상 선택…"))
     btnPick.OnEvent("Click", (*) => (PickColor(target, gui.Hwnd), swatch.Opt("c" HexColor(GetColorOf(target)))))
     return [btnPick]
 }
@@ -4511,10 +4509,10 @@ AddColorRow(gui, y, target, labelText := "색상") {
 ; (이 컨트롤은 윈도우 키 조합을 담지 못한다 — 어차피 Windows 자체 단축키와 겹쳐서 권하지 않는다)
 AddHotkeyRow(gui, y, name) {
     global hotkeyCombos, HOTKEY_DEFAULTS, HOTKEY_LABELS
-    gui.AddText("x30 y" (y + 4) " w70", HOTKEY_LABELS[name])
-    hk := gui.AddHotkey("x100 y" y " w130 h24")
+    gui.AddText("x176 y" (y + 4) " w86", HOTKEY_LABELS[name])
+    hk := gui.AddHotkey("x264 y" y " w180 h24")
     hk.Value := hotkeyCombos[name]
-    btnDefault := gui.AddButton("x238 y" y " w72 h24", "기본값")
+    btnDefault := UiButton(gui.AddButton("x452 y" y " w72 h24", "기본값"))
     ; 이 컨트롤은 LoseFocus 이벤트가 없어서 Change로만 받는다. 조합키만 누르고 있는 중간
     ; 상태에서는 빈 값이 오는데, 그건 ChangeHotkey가 걸러낸다.
     hk.OnEvent("Change", (ctrl, *) => ChangeHotkey(name, ctrl.Value, ctrl))
@@ -4522,11 +4520,20 @@ AddHotkeyRow(gui, y, name) {
     return hk
 }
 
+; 설정 창의 쪽을 바꾼다. 색 목록은 별도의 창이라 함께 보이고 감춘다.
+SettingsPage(tabs, navs, name) {
+    tabs.Choose(name)
+    for n, c in navs
+        UiSetOn(c, n = name)
+    ShowPalettePanel(name = "드로잉")
+}
+
 OpenSettingsWindow(*) {
     global laserHold, laserFade, laserGlow
     global SpotSize, spotOpacity, SpotThickness, DrawOpacity, DrawStep, EraserStep, clickEffectEnabled, clickSpeed, clickOpacity, CLICK_ANIM_INTERVAL, rclickEffectEnabled, rclickThickness, rclickSpeed, rclickOpacity, RCLICK_ANIM_INTERVAL, rclickColor, showWidget, showTrayIcons, widget, settingsGui, spotlightOn, APP_VERSION, drawOn, chkWidgetCtrl, widgetScale, widgetOpacity, widgetOnTop, boardMode, chkBoardCtrl
     global paletteBar, PALETTE_X, PALETTE_Y, PALETTE_W, PALETTE_H, lblUpdate
     global zoomSteps, zoomSmooth
+    global ICON_SETTINGS_PATH, ICON_ZOOM_DARK_PATH, ICON_SPOT_DARK_PATH, ICON_DRAW_DARK_PATH, ICON_REC_PATH, UI_LINE
     global recMode, recMic, recSys, recFps, recFolder, recQuality, recAskQuality
 
     ; 판서 모드는 화면 전체를 오버레이로 덮어서 "그리기 말고는 아무것도 클릭되지 않는" 상태로
@@ -4548,56 +4555,68 @@ OpenSettingsWindow(*) {
     ; 않는다 — 항상 위로 올리면 강조 하이라이트(이 창도 AlwaysOnTop이다)가 설정 창 뒤로
     ; 가려져서, 크기와 투명도를 눈으로 보면서 맞출 수 없다.
     settingsGui := Gui(, "ClassZoom 설정")
-    ; 숫자칸(Edit)은 흰 배경이라, 창 배경을 살짝 다른 톤으로 두어야 둥근 모서리 바깥으로
-    ; 비치는 색이 또렷하게 구분되어 보인다.
-    settingsGui.BackColor := "F2F2F2"
-    settingsGui.SetFont("s10", "Malgun Gothic")
+    ; 창 바탕은 카드와 같은 흰색으로 두고, 카드 바깥만 UiCards가 연한 회색으로 칠한다(ui.ahk).
+    ; 그래서 글자·체크박스·슬라이더의 바탕을 하나하나 맞추지 않아도 카드 위에 자연스럽게 놓인다.
+    settingsGui.BackColor := "FFFFFF"
+    settingsGui.SetFont("s10 c1E293B", "Malgun Gothic")
 
-    ; 탭은 번호가 아니라 이름으로 고른다 — 나중에 순서를 바꿔도 아래 코드를 손볼 필요가 없다.
-    ; (여섯 개까지는 이 너비에서 한 줄에 들어가는 것을 확인했다. 더 늘리면 두 줄로 접히면서
-    ;  안쪽 내용이 아래로 밀리므로, 탭을 추가할 때는 창 너비도 같이 넓혀야 한다)
-    ; 높이는 가장 내용이 많은 "드로잉" 탭에 맞춰져 있다. 색 목록(스크롤되는 칸)이 아래쪽
-    ; y536까지 내려오므로, 그보다 줄이면 잘린다 — 여기와 아래 버튼 위치, 창 높이를 같이 봐야 한다.
-    ; "포인터"와 "클릭효과"를 **"하이라이트" 한 탭으로 합쳤다(예전 이름 "포커스").** 셋 다 마우스 자리를 짚어주는
-    ; 같은 목적의 기능이라 나눠 둘 이유가 없었고, 나뉘어 있으면 클릭효과의 색이 하이라이트와
-    ; 다른 색이라는 것도 눈에 안 들어온다. 대신 탭 안에서 테두리 상자로 셋을 갈라둔다.
-    ; "확대" 탭을 더해 여섯 개다 — 위 설명대로 이 너비에서 한 줄에 들어간다.
-    ; "녹화" 탭까지 일곱 개라 창을 넓혔다 (여섯 개까지가 w460에 한 줄로 들어갔다).
-    tabs := settingsGui.AddTab3("x10 y10 w540 h552", ["일반", "하이라이트", "드로잉", "확대", "녹화", "위젯", "단축키"])
+    ; 왼쪽 메뉴 + 오른쪽 카드. 쪽 넘기기는 탭 컨트롤이 맡고(크기 0이라 보이지 않는다), 왼쪽 메뉴 버튼이 쪽을 고른다.
+    ; 쪽은 번호가 아니라 이름으로 고른다 — 나중에 순서를 바꿔도 아래 코드를 손볼 필요가 없다.
+    ; 순서는 기본 단축키 순서(F7 → F8 → F9 → F10)를 따른다. 화면 캡처는 정할 것이 없어 쪽이 없다.
+    ; 높이는 가장 내용이 많은 "드로잉" 쪽에 맞췄다. 1080p·150% 노트북에도 다 들어가야 하므로 더 늘리지 않는다.
+    pages := [["일반", ICON_SETTINGS_PATH], ["라이브 줌", ICON_ZOOM_DARK_PATH], ["하이라이트", ICON_SPOT_DARK_PATH], ["드로잉", ICON_DRAW_DARK_PATH]
+        , ["녹화", ICON_REC_PATH], ["위젯", "widget"], ["단축키", "keys"]]
+    names := []
+    for p in pages
+        names.Push(p[1])
+    tabs := settingsGui.AddTab2("x0 y0 w0 h0 -TabStop", names)
+    tabs.UseTab()
+    navs := Map()
+    for p in pages {
+        nav := UiButton(settingsGui.AddButton("x8 y" (12 + (A_Index - 1) * 44) " w132 h40", p[1]), "nav", {icon: p[2], on: A_Index = 1})
+        nav.OnEvent("Click", ((name, *) => SettingsPage(tabs, navs, name)).Bind(p[1]))
+        navs[p[1]] := nav
+    }
+    UiRect(settingsGui, 147, 0, 1, 548, UI_LINE)
+    UiRect(settingsGui, 0, 548, 660, 1, UI_LINE)
+    area := [148, 0, 512, 548] ; 카드가 놓이는 회색 바탕
+    ; 카드 = [y, 높이]. 제목이 있는 카드는 높이 40 + 32 × 줄 수.
+    cards := (list) => UiCards(settingsGui, area, 160, 488, list)
+    title := (y, text) => (t := settingsGui.AddText("x176 y" (y + 9) " w360 h22", text), t.SetFont("s10 bold"), t)
+    note := (y, x, w, h, text) => (t := settingsGui.AddText("x" x " y" y " w" w " h" h, text), t.SetFont("s9 c475569"), t)
+    switch_ := (y, on, text, w := 456) => UiButton(settingsGui.AddCheckbox("x176 y" y " w" w " h24 " (on ? "Checked" : ""), text), "switch")
 
     tabs.UseTab("하이라이트")
+    cards([[12, 136], [156, 168], [332, 168]])
     ; --- 하이라이트 ---
-    settingsGui.AddGroupBox("x22 y42 w436 h158", "마우스 하이라이트")
-    ; 예전 "커서 숨기기" 체크박스 자리. 하이라이트 중에도 원래 커서가 보인다는 것을 알려준다.
-    settingsGui.AddText("x36 y71 w410 c666666", "하이라이트 중에도 마우스 커서는 원래 모양(화살표·I자·손)대로 보입니다.")
-    AddColorRow(settingsGui, 102, "Spot")
-    AddSliderRow(settingsGui, 134, "크기", 30, 200, SpotSize, "", (v) => (SpotSize := v, ApplySpotlightAppearance()), 5)
-    AddSliderRow(settingsGui, 166, "투명도", 0, 100, spotOpacity, "%", (v) => (spotOpacity := v, RedrawSpotlight()), 5)
+    title(12, "커서 원")
+    note(23, 240, 392, 18, "켜도 마우스 커서는 원래 모양(화살표·I자·손)대로 보입니다.")
+    AddColorRow(settingsGui, 50, "Spot")
+    AddSliderRow(settingsGui, 82, "크기", 30, 200, SpotSize, "", (v) => (SpotSize := v, ApplySpotlightAppearance()), 5)
+    AddSliderRow(settingsGui, 114, "투명도", 0, 100, spotOpacity, "%", (v) => (spotOpacity := v, RedrawSpotlight()), 5)
 
-    ; --- 왼쪽 클릭 효과 --- (켜고 끄는 체크박스를 상자 제목 자리에 얹는다)
-    settingsGui.AddGroupBox("x22 y212 w436 h164", "")
-    chkClick := settingsGui.AddCheckbox("x36 y204 w20 h20 " (clickEffectEnabled ? "Checked" : ""), "")
-    settingsGui.AddText("x60 y205 w300", "클릭 효과 (좌클릭)")
+    ; --- 왼쪽 클릭 효과 --- (켜고 끄는 스위치는 카드 제목 줄 오른쪽 끝)
+    title(156, "왼쪽 클릭 효과")
+    chkClick := UiButton(settingsGui.AddCheckbox("x552 y164 w84 h24 " (clickEffectEnabled ? "Checked" : ""), "왼쪽 클릭 효과"), "cardswitch")
     lClickRows := []
-    AddAll(lClickRows, AddColorRow(settingsGui, 240, "Click"))
-    AddAll(lClickRows, AddSliderRow(settingsGui, 272, "테두리 굵기", 2, 12, SpotThickness, "", (v) => SpotThickness := v))
+    AddAll(lClickRows, AddColorRow(settingsGui, 194, "Click"))
+    AddAll(lClickRows, AddSliderRow(settingsGui, 226, "테두리 굵기", 2, 12, SpotThickness, "", (v) => SpotThickness := v))
     ; 클릭 링은 클릭할 때만 잠깐 나타나므로, 투명도는 값만 바꿔두면 다음 클릭부터 적용된다
-    AddAll(lClickRows, AddSliderRow(settingsGui, 304, "투명도", 0, 100, clickOpacity, "%", (v) => clickOpacity := v, 5))
+    AddAll(lClickRows, AddSliderRow(settingsGui, 258, "투명도", 0, 100, clickOpacity, "%", (v) => clickOpacity := v, 5))
     ; clickSpeed는 클수록 빠름(1~30) — 실제 타이머 간격(ms)은 반대로 계산한다
-    AddAll(lClickRows, AddSliderRow(settingsGui, 336, "빠르기", 1, 30, clickSpeed, ""
+    AddAll(lClickRows, AddSliderRow(settingsGui, 290, "빠르기", 1, 30, clickSpeed, ""
         , (v) => (clickSpeed := v, CLICK_ANIM_INTERVAL := 41 - v)))
     chkClick.OnEvent("Click", (ctrl, *) => (clickEffectEnabled := ctrl.Value, SetRowEnabled(lClickRows, ctrl.Value)))
     SetRowEnabled(lClickRows, clickEffectEnabled) ; 꺼져 있으면 처음부터 흐리게
 
     ; --- 오른쪽 클릭 효과 ---
-    settingsGui.AddGroupBox("x22 y388 w436 h164", "")
-    chkRClick := settingsGui.AddCheckbox("x36 y380 w20 h20 " (rclickEffectEnabled ? "Checked" : ""), "")
-    settingsGui.AddText("x60 y381 w300", "클릭 효과 (우클릭)")
+    title(332, "오른쪽 클릭 효과")
+    chkRClick := UiButton(settingsGui.AddCheckbox("x552 y340 w84 h24 " (rclickEffectEnabled ? "Checked" : ""), "오른쪽 클릭 효과"), "cardswitch")
     rClickRows := []
-    AddAll(rClickRows, AddColorRow(settingsGui, 416, "RClick"))
-    AddAll(rClickRows, AddSliderRow(settingsGui, 448, "테두리 굵기", 2, 12, rclickThickness, "", (v) => rclickThickness := v))
-    AddAll(rClickRows, AddSliderRow(settingsGui, 480, "투명도", 0, 100, rclickOpacity, "%", (v) => rclickOpacity := v, 5))
-    AddAll(rClickRows, AddSliderRow(settingsGui, 512, "빠르기", 1, 30, rclickSpeed, ""
+    AddAll(rClickRows, AddColorRow(settingsGui, 370, "RClick"))
+    AddAll(rClickRows, AddSliderRow(settingsGui, 402, "테두리 굵기", 2, 12, rclickThickness, "", (v) => rclickThickness := v))
+    AddAll(rClickRows, AddSliderRow(settingsGui, 434, "투명도", 0, 100, rclickOpacity, "%", (v) => rclickOpacity := v, 5))
+    AddAll(rClickRows, AddSliderRow(settingsGui, 466, "빠르기", 1, 30, rclickSpeed, ""
         , (v) => (rclickSpeed := v, RCLICK_ANIM_INTERVAL := 41 - v)))
     chkRClick.OnEvent("Click", (ctrl, *) => (rclickEffectEnabled := ctrl.Value, SetRowEnabled(rClickRows, ctrl.Value)))
     SetRowEnabled(rClickRows, rclickEffectEnabled)
@@ -4606,35 +4625,35 @@ OpenSettingsWindow(*) {
     ; 설정 창이 열려 있다는 것은 드로잉 모드가 꺼져 있다는 뜻이라(OpenSettingsWindow에서 끈다)
     ; 여기서 바꾼 값은 다음에 드로잉을 켤 때부터 쓰인다. 드로잉 중에 쓰는 값(activeDrawThickness)은
     ; 켤 때마다 이 값으로 초기화된다.
-    AddColorRow(settingsGui, 52, "Draw", "기본 색상")
-    AddSliderRow(settingsGui, 86, "드로잉 굵기", 1, 10, DrawStep, "단계", (v) => DrawStep := v)
-    AddSliderRow(settingsGui, 118, "투명도", 0, 100, DrawOpacity, "%", (v) => DrawOpacity := v, 5)
-    AddSliderRow(settingsGui, 150, "지우개 크기", 1, 10, EraserStep, "단계", (v) => EraserStep := v)
+    cards([[12, 168], [188, 136], [332, 204]])
+    title(12, "기본 펜")
+    AddColorRow(settingsGui, 50, "Draw", "색상")
+    AddSliderRow(settingsGui, 82, "굵기", 1, 10, DrawStep, "단계", (v) => DrawStep := v)
+    AddSliderRow(settingsGui, 114, "투명도", 0, 100, DrawOpacity, "%", (v) => DrawOpacity := v, 5)
+    AddSliderRow(settingsGui, 146, "지우개 크기", 1, 10, EraserStep, "단계", (v) => EraserStep := v)
 
     ; --- 레이저 펜 (레이저, A) --- 맥 판과 같은 설정 항목이다([Draw] LaserHold·LaserFade·LaserGlow).
-    ; 줄 이름이 왼쪽 칸(70px)에 들어가도록 "레이저"는 상자 제목으로 올린다.
-    settingsGui.AddGroupBox("x22 y184 w436 h124", "레이저 펜 (A)")
-    AddSliderRow(settingsGui, 206, "유지됨", 0, 3000, laserHold, "ms", (v) => laserHold := v, 100)
-    AddSliderRow(settingsGui, 240, "사라짐", 100, 3000, laserFade, "ms", (v) => laserFade := v, 100)
-    AddSliderRow(settingsGui, 274, "빛 번짐", 0, 200, laserGlow, "%", (v) => laserGlow := v, 10)
+    title(188, "레이저 펜 (A)")
+    AddSliderRow(settingsGui, 226, "유지됨", 0, 3000, laserHold, "ms", (v) => laserHold := v, 100)
+    AddSliderRow(settingsGui, 258, "사라짐", 100, 3000, laserFade, "ms", (v) => laserFade := v, 100)
+    AddSliderRow(settingsGui, 290, "빛 번짐", 0, 200, laserGlow, "%", (v) => laserGlow := v, 10)
 
     ; --- 숫자키 1~9와 칠판 W/E/R의 색 (스크롤되는 칸) ---
-    ; 위의 기본값들과 아래 키별 목록을 가르는 선 (0x10 = SS_ETCHEDHORZ, 가로로 파인 선)
-    settingsGui.AddText("x30 y318 w420 h2 0x10")
-    settingsGui.AddText("x30 y326 w200", "단축키별 설정")
+    title(332, "숫자키 1~9 · 칠판 색")
+    note(364, 182, 60, 18, "단축키"), note(364, 340, 60, 18, "투명도"), note(364, 518, 90, 18, "굵기(1~10)")
     paletteBar := settingsGui.AddCustom("ClassScrollBar +0x1 x" (PALETTE_X + PALETTE_W + 2) " y" PALETTE_Y " w16 h" PALETTE_H)
 
-    tabs.UseTab("확대")
+    tabs.UseTab("라이브 줌")
     ; 라이브 확대 (zoom.ahk). 저장을 눌러야 다음 실행에도 남는다([Zoom] Level·Smooth).
     ; 3단계 배율. 단축키(F7)·위젯 돋보기를 누를 때마다 1 → 2 → 3단계 → 끄기 순서로 간다.
-    AddSliderRow(settingsGui, 52, "1단계", ZOOM_MIN_PCT, ZOOM_MAX_PCT, zoomSteps[1], "%", (v) => ZoomApplyStepLevel(1, v), 25)
-    AddSliderRow(settingsGui, 86, "2단계", ZOOM_MIN_PCT, ZOOM_MAX_PCT, zoomSteps[2], "%", (v) => ZoomApplyStepLevel(2, v), 25)
-    AddSliderRow(settingsGui, 120, "3단계", ZOOM_MIN_PCT, ZOOM_MAX_PCT, zoomSteps[3], "%", (v) => ZoomApplyStepLevel(3, v), 25)
-    chkZoomSmooth := settingsGui.AddCheckbox("x30 y164 w20 h20 " (zoomSmooth ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y165 w380", "부드럽게 확대·축소 (끄면 단계가 바로 바뀝니다)")
+    cards([[12, 136], [156, 44], [208, 190]])
+    title(12, "단계별 배율")
+    AddSliderRow(settingsGui, 50, "1단계", ZOOM_MIN_PCT, ZOOM_MAX_PCT, zoomSteps[1], "%", (v) => ZoomApplyStepLevel(1, v), 25)
+    AddSliderRow(settingsGui, 82, "2단계", ZOOM_MIN_PCT, ZOOM_MAX_PCT, zoomSteps[2], "%", (v) => ZoomApplyStepLevel(2, v), 25)
+    AddSliderRow(settingsGui, 114, "3단계", ZOOM_MIN_PCT, ZOOM_MAX_PCT, zoomSteps[3], "%", (v) => ZoomApplyStepLevel(3, v), 25)
+    chkZoomSmooth := switch_(166, zoomSmooth, "부드럽게 확대·축소 (끄면 단계가 바로 바뀝니다)")
     chkZoomSmooth.OnEvent("Click", (ctrl, *) => (zoomSmooth := ctrl.Value ? true : false))
-    settingsGui.AddText("x30 y200 w420 h2 0x10")
-    lblZoomHelp := settingsGui.AddText("x30 y212 w420 h300"
+    note(220, 176, 456, 172
         , "• F7 또는 위젯의 돋보기 버튼을 누를 때마다: 1단계 → 2단계 → 3단계 → 끄기`n"
         . "• 확대 중 Ctrl + 마우스 휠: 단계 올리기·내리기   /   Esc: 확대 끄기`n`n"
         . "• 화면을 캡처한 그림이 아니라 실시간 화면입니다. 영상도 그대로 움직입니다.`n"
@@ -4642,181 +4661,163 @@ OpenSettingsWindow(*) {
         . "• 커서가 가리키는 곳이 그대로 클릭되고 확대한 채로 그릴 수도 있습니다(F9).`n`n"
         . "• Zoom·Google Meet 화면 공유와 녹화에 확대 화면이 그대로 보이고, 마우스 커서는 하나만 보입니다.`n"
         . "  공유할 때는 '창'이 아니라 '화면 전체'를 고르세요.")
-    lblZoomHelp.SetFont("s9 c555555")
 
     tabs.UseTab("녹화")
     ; 화면 녹화 (record.ahk). 저장을 눌러야 다음 실행에도 남는다([Record]).
-    settingsGui.AddText("x30 y56 w90", "녹화 범위")
-    rdScreen := settingsGui.AddRadio("x120 y55 w180 Group " (recMode = "screen" ? "Checked" : ""), "모니터 전체")
-    rdArea := settingsGui.AddRadio("x300 y55 w200 " (recMode = "area" ? "Checked" : ""), "시작할 때 영역 지정")
+    cards([[12, 168], [188, 104], [300, 76], [384, 156]])
+    title(12, "화면")
+    settingsGui.AddText("x176 y54 w86", "녹화 범위")
+    rdScreen := settingsGui.AddRadio("x264 y52 w120 h24 Group " (recMode = "screen" ? "Checked" : ""), "모니터 전체")
+    rdArea := settingsGui.AddRadio("x392 y52 w200 h24 " (recMode = "area" ? "Checked" : ""), "시작할 때 영역 지정")
     rdScreen.OnEvent("Click", (*) => recMode := "screen")
     rdArea.OnEvent("Click", (*) => recMode := "area")
-    chkMic := settingsGui.AddCheckbox("x30 y96 w20 h20 " (recMic ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y97 w420", "마이크 소리(목소리) 함께 녹음 — Windows 기본 녹음 장치")
+    title(188, "함께 녹음할 소리")
+    chkMic := switch_(222, recMic, "마이크 소리(목소리) — Windows 기본 녹음 장치")
     chkMic.OnEvent("Click", (ctrl, *) => recMic := ctrl.Value ? true : false)
-    chkSys := settingsGui.AddCheckbox("x30 y128 w20 h20 " (recSys ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y129 w420", "컴퓨터 소리(영상·효과음) 함께 녹음")
+    chkSys := switch_(254, recSys, "컴퓨터 소리(영상·효과음)")
     chkSys.OnEvent("Click", (ctrl, *) => recSys := ctrl.Value ? true : false)
-    AddSliderRow(settingsGui, 166, "초당 화면", 10, 60, recFps, "장", (v) => recFps := v, 5)
+    AddSliderRow(settingsGui, 146, "초당 화면", 10, 60, recFps, "장", (v) => recFps := v, 5)
     ; 화질: 1080p(기본) / 720p(파일 작게) / 원본 해상도. 녹화할 때마다 묻게 할 수도 있다.
-    settingsGui.AddText("x30 y210 w70", "화질")
-    rdQ1080 := settingsGui.AddRadio("x100 y209 w110 Group " (recQuality = "1080" ? "Checked" : ""), "1080p (기본)")
-    rdQ720 := settingsGui.AddRadio("x214 y209 w80 " (recQuality = "720" ? "Checked" : ""), "720p")
-    rdQSrc := settingsGui.AddRadio("x298 y209 w110 " (recQuality = "source" ? "Checked" : ""), "원본 해상도")
+    settingsGui.AddText("x176 y86 w86", "화질")
+    rdQ1080 := settingsGui.AddRadio("x264 y84 w120 h24 Group " (recQuality = "1080" ? "Checked" : ""), "1080p (기본)")
+    rdQ720 := settingsGui.AddRadio("x392 y84 w76 h24 " (recQuality = "720" ? "Checked" : ""), "720p")
+    rdQSrc := settingsGui.AddRadio("x476 y84 w120 h24 " (recQuality = "source" ? "Checked" : ""), "원본 해상도")
     rdQ1080.OnEvent("Click", (*) => recQuality := "1080")
     rdQ720.OnEvent("Click", (*) => recQuality := "720")
     rdQSrc.OnEvent("Click", (*) => recQuality := "source")
-    chkAskQ := settingsGui.AddCheckbox("x412 y209 w120 " (recAskQuality ? "Checked" : ""), "매번 묻기")
+    chkAskQ := switch_(114, recAskQuality, "녹화를 시작할 때마다 화질 묻기")
     chkAskQ.OnEvent("Click", (ctrl, *) => recAskQuality := ctrl.Value ? true : false)
-    settingsGui.AddText("x30 y246 w70", "저장 폴더")
-    lblRecFolder := settingsGui.AddEdit("x100 y242 w300 h24 ReadOnly", RecSaveFolder())
-    btnRecFolder := settingsGui.AddButton("x406 y241 w60 h26", "바꾸기")
-    btnRecOpen := settingsGui.AddButton("x470 y241 w60 h26", "열기")
+    title(300, "저장 폴더")
+    lblRecFolder := settingsGui.AddEdit("x176 y336 w316 h26 ReadOnly", RecSaveFolder())
+    btnRecFolder := UiButton(settingsGui.AddButton("x500 y335 w64 h28", "바꾸기"))
+    btnRecOpen := UiButton(settingsGui.AddButton("x570 y335 w62 h28", "열기"))
     btnRecFolder.OnEvent("Click", (*) => (d := DirSelect("*" RecSaveFolder(), 3, "녹화 파일을 저장할 폴더를 고르세요"), d != "" ? (recFolder := d, lblRecFolder.Value := d) : 0))
     btnRecOpen.OnEvent("Click", (*) => (DirCreate(RecSaveFolder()), Run('explorer.exe "' RecSaveFolder() '"')))
-    settingsGui.AddText("x30 y282 w500 h2 0x10")
-    lblRecHelp := settingsGui.AddText("x30 y294 w500 h240"
+    note(393, 176, 456, 142
         , "• F10: 녹화 시작 · 정지   /   Ctrl + F10: 일시정지 · 계속`n"
         . "• Ctrl + Shift + F10: 마우스로 영역을 골라 그 부분만 녹화`n"
-        . "• 위젯의 녹화 버튼을 누르면 시작 · 정지, 오른쪽 클릭하면 범위를 고릅니다.`n`n"
+        . "• 위젯의 녹화 버튼을 누르면 시작 · 정지, 오른쪽 클릭하면 범위를 고릅니다.`n"
         . "• 3 · 2 · 1 카운트다운 뒤에 녹화가 시작됩니다.`n"
         . "• 녹화 중에는 화면 위쪽 표시창에서 일시정지 · 정지할 수 있습니다.`n"
         . "  카운트다운과 표시창은 영상에 찍히지 않습니다.`n"
         . "• 끝나면 MP4 파일로 저장하고 폴더를 열어 줍니다.`n"
         . "• 라이브 줌 · 하이라이트 · 드로잉도 그대로 녹화됩니다.")
-    lblRecHelp.SetFont("s9 c555555")
 
     tabs.UseTab("위젯")
-    chkWidget := settingsGui.AddCheckbox("x30 y52 w20 h20 " (showWidget ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y53 w300", "위젯 활성화")
+    cards([[12, 76], [96, 168], [272, 80], [360, 96]])
+    chkWidget := switch_(22, showWidget, "위젯 표시")
     chkWidget.OnEvent("Click", (ctrl, *) => SetWidgetVisible(ctrl.Value))
     ; 위젯의 ✕나 트레이 메뉴로 상태가 바뀌어도 이 체크박스가 따라오도록 참조를 남겨둔다
     chkWidgetCtrl := chkWidget
 
-    chkTray := settingsGui.AddCheckbox("x30 y92 w20 h20 " (showTrayIcons ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y93 w300", "작업표시줄 아이콘 활성화")
+    chkTray := switch_(54, showTrayIcons, "작업표시줄 아이콘 표시")
     chkTray.OnEvent("Click", (ctrl, *) => SetTrayIconsVisible(ctrl.Value))
 
-    AddColorRow(settingsGui, 132, "Widget")
+    title(96, "위젯 모양")
+    AddColorRow(settingsGui, 134, "Widget")
     ; 크기를 바꾸면 위젯을 통째로 다시 만든다(버튼 그림이 크기에 맞춰 다시 그려져야 한다).
     ; 슬라이더를 끄는 동안 매번 다시 만들면 깜빡이므로, 손을 뗀 뒤 잠깐 있다가 한 번만 만든다.
     ; 1%씩 움직여봐야 차이가 안 보여서 슬라이더와 -/+는 10%씩 간다. 숫자칸에 직접 적으면 1% 단위.
-    AddSliderRow(settingsGui, 172, "크기", 60, 250, widgetScale, "%"
+    AddSliderRow(settingsGui, 166, "크기", 60, 250, widgetScale, "%"
         , (v) => (widgetScale := v, SetTimer(RebuildWidgetSoon, -200)), 10)
     ; 투명도는 창 속성만 바꾸면 되므로 슬라이더를 끄는 대로 바로 반영된다(다시 만들 필요 없음)
-    AddSliderRow(settingsGui, 212, "투명도", 20, 100, widgetOpacity, "%"
+    AddSliderRow(settingsGui, 198, "투명도", 20, 100, widgetOpacity, "%"
         , (v) => (widgetOpacity := v, ApplyWidgetOpacity()), 5)
 
-    settingsGui.AddText("x30 y256 w70", "위치")
-    btnResetPos := settingsGui.AddButton("x100 y252 w160 h28", "처음 자리로 되돌리기")
+    settingsGui.AddText("x176 y234 w86", "위치")
+    btnResetPos := UiButton(settingsGui.AddButton("x264 y230 w150 h28", "처음 자리로 되돌리기"))
     btnResetPos.OnEvent("Click", (*) => MoveWidgetToDefaultPos())
-    lblResetPos := settingsGui.AddText("x100 y286 w340", "어디 뒀는지 모를 때 화면 오른쪽 아래로 가져옵니다.")
-    lblResetPos.SetFont("s9 c999999")
+    note(229, 422, 210, 32, "어디 뒀는지 모를 때 화면 오른쪽 아래로 가져옵니다.")
 
-    chkOnTop := settingsGui.AddCheckbox("x30 y326 w20 h20 " (widgetOnTop ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y327 w400", "항상 다른 창 위에 표시")
+    chkOnTop := switch_(280, widgetOnTop, "항상 다른 창 위에 표시")
     chkOnTop.OnEvent("Click", (ctrl, *) => SetWidgetOnTop(ctrl.Value))
-    lblOnTop := settingsGui.AddText("x54 y349 w460 h32", "끄면 다른 창 뒤로 갈 수 있습니다. 드로잉·라이브 줌·녹화 중에는 끄기 쉽도록 계속 위에 보입니다.")
-    lblOnTop.SetFont("s9 c999999")
+    note(308, 220, 412, 34, "끄면 다른 창 뒤로 갈 수 있습니다. 드로잉·라이브 줌·녹화 중에는 끄기 쉽도록 계속 위에 보입니다.")
 
-    chkBoard := settingsGui.AddCheckbox("x30 y392 w20 h20 " (boardMode ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y393 w400", "전자칠판 모드")
+    chkBoard := switch_(368, boardMode, "전자칠판 모드")
     chkBoard.OnEvent("Click", (ctrl, *) => SetBoardMode(ctrl.Value))
     chkBoardCtrl := chkBoard
-    lblBoard := settingsGui.AddText("x54 y415 w460 h48", "위젯이 크게 세로로 바뀌고 확대 +/− 버튼이 생깁니다. 드로잉을 켜면 옆에 팔레트(색 · 굵기 · 지우개 · 전부 지우기)가 열립니다.`n위젯을 길게 누르거나 오른쪽 클릭해서 바꿀 수도 있습니다.")
-    lblBoard.SetFont("s9 c999999")
+    note(396, 220, 412, 52, "위젯이 크게 세로로 바뀌고 확대 +/− 버튼이 생깁니다. 드로잉을 켜면 옆에 팔레트(색 · 굵기 · 지우개 · 전부 지우기)가 열립니다.`n위젯을 길게 누르거나 오른쪽 클릭해서 바꿀 수도 있습니다.")
 
     tabs.UseTab("일반")
-    ; 항목이 적은 탭이라 왼쪽 위에 붙여두면 허전하고 잘못 만든 것처럼 보인다.
-    ; 탭 한가운데에 모아 둔다.
+    cards([[12, 52], [72, 52], [132, 52], [192, 180]])
     ; "자동 실행"은 저장/불러오기 없이 그 자리에서 바로 레지스트리에 반영되므로, 체크 표시는
     ; 항상 IsRunAtStartup()으로 실제 상태를 다시 읽어서 보여준다.
-    ; 일반 탭: 위에서부터 도움말 → 시작 → 초기화 → 새 버전 → 만든 사람. 창 가운데(x=280)에 맞춘다.
-    btnGuide := settingsGui.AddButton("x180 y52 w200 h32", "사용 방법 보기")
+    ; 위에서부터 시작 → 새 버전 → 초기화 → 만든 사람. 버튼은 카드 오른쪽 끝에 맞춘다.
+    btnGuide := UiButton(settingsGui.AddButton("x512 y23 w120 h30", "사용 방법 보기"))
     btnGuide.OnEvent("Click", ShowUsageGuide)
-    chkStartup := settingsGui.AddCheckbox("x186 y104 w20 h20 " (IsRunAtStartup() ? "Checked" : ""), "")
-    settingsGui.AddText("x210 y105 w220", "Windows 시작 시 자동 실행")
+    chkStartup := switch_(26, IsRunAtStartup(), "Windows 시작 시 자동 실행", 320)
     chkStartup.OnEvent("Click", (ctrl, *) => SetRunAtStartup(ctrl.Value))
 
-    ; 자주 누를 버튼이 아니고 되돌릴 수도 없어서 글자색만 연하게 한다
-    btnResetAll := settingsGui.AddButton("x180 y144 w200 h32", "모든 설정값 초기화")
-    btnResetAll.SetFont("c999999")
+    btnResetAll := UiButton(settingsGui.AddButton("x512 y143 w120 h30", "모두 초기화…"))
     btnResetAll.OnEvent("Click", (*) => ResetAllSettings())
-    lblResetAll := settingsGui.AddText("x22 y182 w516 Center", "색·굵기·위젯·단축키를 모두 처음 상태로 되돌립니다.")
-    lblResetAll.SetFont("s9 c999999")
+    note(150, 176, 330, 18, "색·굵기·위젯·단축키를 모두 처음 상태로 되돌립니다.")
 
     ; 새 버전 확인: 창을 열 때 읽은 최신 버전을 지금 버전 옆에 적는다(StartUpdateCheck).
-    settingsGui.AddText("x40 y214 w480 h2 0x10")
-    lblUpdate := settingsGui.AddText("x22 y228 w516 Center +0x80", "현재 " APP_VERSION " · 최신 버전 확인 중…")
-    lblUpdate.SetFont("s9 c666666")
-    btnDownload := settingsGui.AddButton("x220 y250 w120 h28", "받으러 가기")
+    lblUpdate := settingsGui.AddText("x176 y89 w330 +0x80", "현재 " APP_VERSION " · 최신 버전 확인 중…")
+    lblUpdate.SetFont("s9 c475569")
+    btnDownload := UiButton(settingsGui.AddButton("x512 y83 w120 h30", "받으러 가기"))
     btnDownload.OnEvent("Click", (*) => Run(DOWNLOAD_PAGE_URL))
 
     ; 만든 사람 · 저작권 (MAKER_* 는 guide.ahk와 같이 쓴다)
-    settingsGui.AddText("x40 y296 w480 h2 0x10")
-    lblMakerHead := settingsGui.AddText("x22 y312 w516 Center", "만든 사람")
-    lblMakerHead.SetFont("s9 c999999")
-    lblMakerName := settingsGui.AddText("x22 y330 w516 Center", MAKER_NAME)
+    lblMakerHead := settingsGui.AddText("x176 y204 w456", "만든 사람")
+    lblMakerHead.SetFont("s9 c475569")
+    lblMakerName := settingsGui.AddText("x176 y222 w456 h26", MAKER_NAME)
     lblMakerName.SetFont("s12 bold c1E293B")
-    lblMakerRole := settingsGui.AddText("x22 y356 w516 Center", MAKER_ROLE)
+    lblMakerRole := settingsGui.AddText("x176 y252 w456", MAKER_ROLE)
     lblMakerRole.SetFont("s9 c475569")
-    lblMakerSlogan := settingsGui.AddText("x22 y376 w516 Center", MAKER_SLOGAN)
+    lblMakerSlogan := settingsGui.AddText("x176 y274 w456", MAKER_SLOGAN)
     lblMakerSlogan.SetFont("s10 bold c2563EB")
-    lblVersion := settingsGui.AddText("x22 y414 w516 Center", "ClassZoom 버전 " APP_VERSION " · " MAKER_COPYRIGHT " · MIT 라이선스")
-    lblVersion.SetFont("s9 c999999")
-    lblHome := settingsGui.AddText("x186 y436 w100 Center", "songpro.app")
+    lblVersion := settingsGui.AddText("x176 y314 w456", "ClassZoom 버전 " APP_VERSION " · " MAKER_COPYRIGHT " · MIT 라이선스")
+    lblVersion.SetFont("s9 c475569")
+    lblHome := settingsGui.AddText("x176 y338 w80", "songpro.app")
     lblHome.SetFont("s9 c0066CC underline")
     lblHome.OnEvent("Click", (*) => Run(AUTHOR_URL))
-    lblTerms := settingsGui.AddText("x284 y436 w100 Center", "이용 약관")
+    lblTerms := settingsGui.AddText("x264 y338 w80", "이용 약관")
     lblTerms.SetFont("s9 c0066CC underline")
     lblTerms.OnEvent("Click", (*) => ShowTermsNotice(settingsGui.Hwnd))
 
     tabs.UseTab("단축키")
     ; 기본 키 순서(F6 → F7 → F8 → F9 → F10)대로 늘어놓는다 — 위젯·안내문·랜딩페이지와 같은 순서
-    y := 44
+    cards([[12, 364], [384, 116]])
+    y := 24
     for name in ["Capture", "CaptureScreen", "CaptureArea", "CaptureScroll", "Zoom", "Spotlight", "Draw", "Record", "RecordPause", "RecordArea"] {
         AddHotkeyRow(settingsGui, y, name)
-        y += 34
+        y += 30
     }
-    lblHotkeyHelp := settingsGui.AddText("x30 y" (y + 2) " w490 h44", "칸을 누른 뒤 원하는 키를 누르면 바뀝니다. 글자 키는 Ctrl이나 Alt와 함께 눌러야 합니다.`n다른 기능과 같은 키, Windows가 쓰는 키(Alt+Tab 등)는 쓸 수 없고 다른 프로그램에서도 쓰는 키(F5, Ctrl+C 등)는 겹친다고 알려 드립니다.")
-    lblHotkeyHelp.SetFont("s9 c999999")
+    note(y + 2, 176, 456, 48, "칸을 누른 뒤 원하는 키를 누르면 바뀝니다. 글자 키는 Ctrl이나 Alt와 함께 눌러야 합니다.`n다른 기능과 같은 키, Windows가 쓰는 키(Alt+Tab 등)는 쓸 수 없고 다른 프로그램에서도 쓰는 키(F5, Ctrl+C 등)는 겹친다고 알려 드립니다.")
 
     ; 드로잉 중에만 쓰는 키(도형·색·굵기·지우기)는 여기 글로 늘어놓지 않는다. **키보드 그림
     ; 한 장이 그 일을 더 잘한다** — 어느 키를 눌러야 하는지 자리로 바로 보이고, 지금 설정된
     ; 색까지 그림 아래에 함께 뜬다. 예전에는 열네 줄짜리 목록이 이 자리에 있었는데, 같은 내용을
     ; 두 군데 적어두면 한쪽만 고쳐져 어긋나기 마련이라 그림 쪽으로 몰았다.
-    btnShortcutGuide := settingsGui.AddButton("x30 y" (y + 50) " w235 h32", "드로잉 모드 단축키 보기")
+    btnShortcutGuide := UiButton(settingsGui.AddButton("x176 y396 w224 h30", "드로잉 모드 단축키 보기"))
     btnShortcutGuide.OnEvent("Click", ShowShortcutGuide)
     ; 한글처럼 같은 F키를 쓰는 프로그램 앞에서 누가 키를 가질지 (apprules.ahk)
-    btnAppRules := settingsGui.AddButton("x285 y" (y + 50) " w235 h32", "프로그램별 단축키…")
+    btnAppRules := UiButton(settingsGui.AddButton("x408 y396 w224 h30", "프로그램별 단축키…"))
     btnAppRules.OnEvent("Click", (*) => ShowAppRules(settingsGui.Hwnd))
-    chkCaps := settingsGui.AddCheckbox("x30 y" (y + 94) " w20 h20 " (capsHoldOn ? "Checked" : ""), "")
-    settingsGui.AddText("x54 y" (y + 95) " w460", "Caps Lock을 누르는 동안 드로잉 (떼면 그림은 화면에 남음)")
-    lblCapsHelp := settingsGui.AddText("x54 y" (y + 116) " w460 h36", "Caps Lock + V 끌기 = 강조 화살표.  지우기: Caps Lock + Delete.`n대문자 전환은 Shift + Caps Lock.")
-    lblCapsHelp.SetFont("s9 c999999")
+    chkCaps := switch_(432, capsHoldOn, "Caps Lock을 누르는 동안 드로잉 (떼면 그림은 화면에 남음)")
+    note(459, 220, 412, 34, "Caps Lock + V 끌기 = 강조 화살표.  지우기: Caps Lock + Delete.`n대문자 전환은 Shift + Caps Lock.")
     chkCaps.OnEvent("Click", (ctrl, *) => SetCapsHold(ctrl.Value))
 
     tabs.UseTab()
 
-    ; 배경색은 테마가 적용된 버튼이라 바꿀 수 없어서, 대신 글자색을 연하게 해 일반
-    ; 버튼과 다르다는 느낌만 은은하게 준다.
-    btnExit := settingsGui.AddButton("x25 y576 w130 h30", "프로그램 종료")
-    btnExit.SetFont("c999999")
+    btnExit := UiButton(settingsGui.AddButton("x12 y560 w116 h32", "프로그램 종료"))
     btnExit.OnEvent("Click", (*) => ExitApp())
-    btnSave := settingsGui.AddButton("x265 y576 w90 h30", "저장")
+    btnSave := UiButton(settingsGui.AddButton("x552 y560 w96 h32", "저장"), "primary")
     ; 저장에 실패하면 안내 창이 뜨므로, 버튼 글자를 "저장됨"으로 바꾸지 않는다 —
     ; 실패했는데 됐다고 보이면 그게 제일 나쁘다.
     btnSave.OnEvent("Click", (*) => SaveSettings() && (btnSave.Text := "저장됨", SetTimer(() => btnSave.Text := "저장", -1000)))
-    btnCloseSettings := settingsGui.AddButton("x365 y576 w90 h30", "닫기")
+    btnCloseSettings := UiButton(settingsGui.AddButton("x456 y560 w88 h32", "닫기"))
     btnCloseSettings.OnEvent("Click", (*) => settingsGui.Hide())
     settingsGui.OnEvent("Close", (*) => settingsGui.Hide())
 
     ; 색 목록은 탭 컨트롤 위에 얹는 별도의 창이라, 탭을 옮길 때 직접 감추고 보여야 한다.
     BuildPalettePanel(settingsGui)
     UpdatePaletteScrollBar()
-    tabs.OnEvent("Change", (ctrl, *) => ShowPalettePanel(ctrl.Text = "드로잉"))
+    tabs.OnEvent("Change", (ctrl, *) => SettingsPage(tabs, navs, ctrl.Text)) ; Ctrl+Tab으로 넘겼을 때
 
-    settingsGui.Show("w560 h628")
+    UiHideFocus(settingsGui)
+    settingsGui.Show("w660 h604")
     StartUpdateCheck()
 }
 
@@ -4863,12 +4864,12 @@ PollUpdateCheck() {
 ; text: version.txt 내용("" = 읽지 못함). checking이면 아직 읽는 중
 ShowUpdateResult(text, checking := false) {
     global lblUpdate, updateUrl, RELEASES_URL, APP_VERSION
-    color := "c666666"
+    color := "c475569"
     if checking
         msg := "최신 버전 확인 중…"
     else if (text != "" && ParseVersionFile(text, &ver, &url)) {
         if IsNewerVersion(ver, APP_VERSION)
-            msg := "최신 " ver " — 새 버전이 있습니다", color := "cD35400", updateUrl := url
+            msg := "최신 " ver " — 새 버전이 있습니다", color := "cB45309", updateUrl := url
         else
             msg := "최신 " ver " — 최신 버전입니다", updateUrl := RELEASES_URL
     } else
@@ -5161,31 +5162,20 @@ ICON_KEEP_COLOR := -1
 CHIP_OFF_FILL := 0xFFFFFF
 CHIP_ON_FILL := 0x93C5FD ; 켜짐: 하늘색 (연노랑 위젯 위에서 흰 버튼과 확실히 구분된다)
 CHIP_REC_FILL := 0xFECACA ; 녹화 중
+CHIP_ON_MARK := 0x1D4ED8  ; 켜짐 테두리·밑줄
+CHIP_REC_MARK := 0xDC2626 ; 녹화 중 테두리·밑줄
 
-RenderButtonBitmap(fillColor, bgColor, size, corner, iconPath, iconSize, iconColor) {
-    hdcScreen := DllCall("GetDC", "ptr", 0, "ptr")
-    hdc := DllCall("CreateCompatibleDC", "ptr", hdcScreen, "ptr")
-    hBmp := DllCall("CreateCompatibleBitmap", "ptr", hdcScreen, "int", size, "int", size, "ptr")
-    DllCall("ReleaseDC", "ptr", 0, "ptr", hdcScreen)
-    old := DllCall("SelectObject", "ptr", hdc, "ptr", hBmp, "ptr")
+RenderButtonBitmap(fillColor, bgColor, size, corner, iconPath, iconSize, iconColor, mark := -1) {
+    hBmp := UiNewBitmap(size, size, &hdc, &old)
+    UiFill(hdc, 0, 0, size, size, bgColor)
 
-    bgBrush := DllCall("CreateSolidBrush", "uint", ToBGR(bgColor), "ptr")
-    rc := Buffer(16, 0)
-    NumPut("Int", size, rc, 8)
-    NumPut("Int", size, rc, 12)
-    DllCall("FillRect", "ptr", hdc, "ptr", rc, "ptr", bgBrush)
-    DllCall("DeleteObject", "ptr", bgBrush)
-
-    ; NULL_PEN(테두리 없음)으로 채우기만 한다. RoundRect는 펜의 두께만큼 안쪽만 채우는
-    ; 버릇이 있어서, 펜이 없을 때 가장자리에 1px 틈이 남지 않도록 사각형을 1px 더 크게 잡는다.
-    nullPen := DllCall("GetStockObject", "int", 8, "ptr") ; NULL_PEN
-    brush := DllCall("CreateSolidBrush", "uint", ToBGR(fillColor), "ptr")
-    oldPen := DllCall("SelectObject", "ptr", hdc, "ptr", nullPen, "ptr")
-    oldBrush := DllCall("SelectObject", "ptr", hdc, "ptr", brush, "ptr")
-    DllCall("RoundRect", "ptr", hdc, "int", 0, "int", 0, "int", size + 1, "int", size + 1, "int", corner, "int", corner)
-    DllCall("SelectObject", "ptr", hdc, "ptr", oldPen)
-    DllCall("SelectObject", "ptr", hdc, "ptr", oldBrush)
-    DllCall("DeleteObject", "ptr", brush)
+    ; 둥근 바탕은 GDI+로 그려 가장자리가 부드럽다. mark가 있으면(켜짐·녹화 중) 테두리와 아래쪽 밑줄을 더해
+    ; 색을 구분하기 어려운 사람이나 멀리서 보는 사람도 상태를 알 수 있게 한다.
+    G := UiGraphics(hdc)
+    UiRound(G, 0, 0, size, size, corner / 2, fillColor, mark, Max(2, Round(size / 16)))
+    if (mark >= 0)
+        UiRound(G, size * 0.32, size * 0.86, size * 0.36, Max(2, size * 0.07), 1, mark)
+    DllCall("gdiplus\GdipDeleteGraphics", "ptr", G)
 
     ; 아이콘을 불러와 지정된 색으로 다시 칠한다 (트레이 바로가기 아이콘과 같은 방식 —
     ; 켜짐 상태는 배경이 아니라 아이콘 자체의 색이 파랗게 바뀐다). 알파는 그대로 둬서
@@ -5310,14 +5300,14 @@ BuildWidget() {
     }
 
     hBtnSpotOff := RenderButtonBitmap(CHIP_OFF_FILL, widgetBgColor, chip, corner, ICON_SPOT_DARK_PATH, icon, ICON_KEEP_COLOR)
-    hBtnSpotOn := RenderButtonBitmap(CHIP_ON_FILL, widgetBgColor, chip, corner, ICON_SPOT_DARK_PATH, icon, ICON_KEEP_COLOR)
+    hBtnSpotOn := RenderButtonBitmap(CHIP_ON_FILL, widgetBgColor, chip, corner, ICON_SPOT_DARK_PATH, icon, ICON_KEEP_COLOR, CHIP_ON_MARK)
     hBtnDrawOff := RenderButtonBitmap(CHIP_OFF_FILL, widgetBgColor, chip, corner, ICON_DRAW_DARK_PATH, icon, ICON_KEEP_COLOR)
-    hBtnDrawOn := RenderButtonBitmap(CHIP_ON_FILL, widgetBgColor, chip, corner, ICON_DRAW_DARK_PATH, icon, ICON_KEEP_COLOR)
+    hBtnDrawOn := RenderButtonBitmap(CHIP_ON_FILL, widgetBgColor, chip, corner, ICON_DRAW_DARK_PATH, icon, ICON_KEEP_COLOR, CHIP_ON_MARK)
     hBtnSettings := RenderButtonBitmap(CHIP_OFF_FILL, widgetBgColor, chip, corner, ICON_SETTINGS_PATH, icon, ICON_KEEP_COLOR)
     hBtnZoomOff := RenderButtonBitmap(CHIP_OFF_FILL, widgetBgColor, chip, corner, ICON_ZOOM_DARK_PATH, icon, ICON_KEEP_COLOR)
-    hBtnZoomOn := RenderButtonBitmap(CHIP_ON_FILL, widgetBgColor, chip, corner, ICON_ZOOM_DARK_PATH, icon, ICON_KEEP_COLOR)
+    hBtnZoomOn := RenderButtonBitmap(CHIP_ON_FILL, widgetBgColor, chip, corner, ICON_ZOOM_DARK_PATH, icon, ICON_KEEP_COLOR, CHIP_ON_MARK)
     hBtnRecOff := RenderButtonBitmap(CHIP_OFF_FILL, widgetBgColor, chip, corner, ICON_REC_PATH, icon, ICON_KEEP_COLOR)
-    hBtnRecOn := RenderButtonBitmap(CHIP_REC_FILL, widgetBgColor, chip, corner, ICON_REC_PATH, icon, ICON_KEEP_COLOR)
+    hBtnRecOn := RenderButtonBitmap(CHIP_REC_FILL, widgetBgColor, chip, corner, ICON_REC_PATH, icon, ICON_KEEP_COLOR, CHIP_REC_MARK)
     hBtnCap := RenderButtonBitmap(CHIP_OFF_FILL, widgetBgColor, chip, corner, ICON_CAP_PATH, icon, ICON_KEEP_COLOR)
 
     widget := Gui((WidgetWantsTop() ? "+AlwaysOnTop " : "") "-Caption +ToolWindow -DPIScale", "ClassZoom")
@@ -5352,10 +5342,8 @@ BuildWidget() {
             btnZoomOn := widget.AddPicture(slot (zoomOn ? "" : " Hidden"), "HBITMAP:" hBtnZoomOn)
             AddWidgetTip(btnZoomOff, "zoom"), AddWidgetTip(btnZoomOn, "zoom")
         case "zplus", "zminus":
-            ; 전자칠판 모드: Ctrl+휠 대신 손가락으로 누르는 확대 +/− (흰 칸에 큰 글자)
-            widget.SetFont("s" Max(8, WidgetPt(15)) " bold c1E293B")
-            t := widget.AddText(slot " Center +0x200 BackgroundFFFFFF", kind = "zplus" ? "+" : "−")
-            widget.SetFont("s" Max(6, WidgetPt(10)) " norm c" textColor)
+            ; 전자칠판 모드: Ctrl+휠 대신 손가락으로 누르는 확대 +/−
+            t := widget.AddPicture(slot, "HBITMAP:" UiLabelBitmap(chip, corner / 2, widgetBgColor, 0xFFFFFF, [kind = "zplus" ? "+" : "−"], UI_INK, Round(chip * 0.55)))
             t.OnEvent("Click", BoardZoomStep.Bind(kind = "zplus" ? 1 : -1))
             AddWidgetTip(t, kind)
             if (kind = "zplus")
@@ -5974,28 +5962,43 @@ BuildBoardPalette() {
     boardPalette := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x08000000", "ClassZoom-Palette") ; 0x08000000 = 눌러도 활성화되지 않음
     boardPalette.BackColor := HexColor(widgetBgColor)
     cell := WidgetPx(32), pad := WidgetPx(6), gap := WidgetPx(4)
-    boardPalette.SetFont("s" Max(8, WidgetPt(13)) " bold", "Malgun Gothic")
+    corner := cell // 5
+    ; 칸마다 고르지 않은 그림과 고른 그림을 겹쳐 두고 하나만 보인다 (위젯 버튼과 같은 방식)
+    addCell := (y, bmp, hidden := false) => boardPalette.AddPicture("x" pad " y" y " w" cell " h" cell (hidden ? " Hidden" : ""), "HBITMAP:" bmp)
     y := pad
     boardSwatches := []
     for idx in BOARD_PALETTE_COLORS {
         c := DRAW_COLORS[idx]
-        t := boardPalette.AddText("x" pad " y" y " w" cell " h" cell " Center +0x200 Background" HexColor(c) " c" (ColorIsDark(c) ? "FFFFFF" : "000000"), "")
-        t.OnEvent("Click", BoardPickColor.Bind(idx))
-        boardSwatches.Push([t, idx])
-        AddWidgetTip(t, "c" idx)
+        off := addCell(y, UiLabelBitmap(cell, corner, widgetBgColor, c, [""], 0, 10))
+        on := addCell(y, UiLabelBitmap(cell, corner, widgetBgColor, c, ["✓"], ColorIsDark(c) ? 0xFFFFFF : 0, Round(cell * 0.45), UI_INK), true)
+        for t in [off, on] {
+            t.OnEvent("Click", BoardPickColor.Bind(idx))
+            AddWidgetTip(t, "c" idx)
+        }
+        boardSwatches.Push([off, on, idx])
         y += cell + gap
     }
-    for item in [["+", "thick+"], ["−", "thick-"], ["지", "eraser"], ["✕", "clear"]] {
-        t := boardPalette.AddText("x" pad " y" y " w" cell " h" cell " Center +0x200 BackgroundFFFFFF c1E293B", item[1])
+    ; 색 · 굵기 · 지우기 묶음 사이를 조금 더 띄운다. 잘못 눌러 다 지우는 일이 없게 "전부 지우기"는 글과 빨간 테두리로 구분한다.
+    small := Round(cell * 0.25)
+    for item in [["+", "thick+"], ["−", "thick-"], ["지우개", "eraser"], ["전부|지우기", "clear"]] {
+        if (item[2] = "thick+" || item[2] = "eraser")
+            y += gap
+        lines := StrSplit(item[1], "|")
+        big := StrLen(item[1]) = 1
+        ink := item[2] = "clear" ? 0xB91C1C : UI_INK
+        t := addCell(y, UiLabelBitmap(cell, corner, widgetBgColor, 0xFFFFFF, lines, ink, big ? Round(cell * 0.55) : small, item[2] = "clear" ? UI_DANGER : -1))
+        AddWidgetTip(t, item[2])
         switch item[2] {
         case "thick+": t.OnEvent("Click", (*) => AdjustDrawThickness(1))
         case "thick-": t.OnEvent("Click", (*) => AdjustDrawThickness(-1))
         case "eraser":
-            t.OnEvent("Click", BoardToggleEraser)
-            boardEraserBtn := t
+            on := addCell(y, UiLabelBitmap(cell, corner, widgetBgColor, CHIP_ON_FILL, lines, UI_ACCENT_INK, small, CHIP_ON_MARK), true)
+            AddWidgetTip(on, item[2])
+            for c in [t, on]
+                c.OnEvent("Click", BoardToggleEraser)
+            boardEraserBtn := [t, on]
         case "clear": t.OnEvent("Click", (*) => ClearDrawing())
         }
-        AddWidgetTip(t, item[2])
         y += cell + gap
     }
     w := cell + pad * 2, h := y - gap + pad
@@ -6017,13 +6020,16 @@ BoardToggleEraser(*) {
     BoardMarkSelection()
 }
 
-; 고른 색에는 ✓, 지우개를 고르면 그 칸이 하늘색
+; 고른 색에는 ✓와 테두리, 지우개를 고르면 그 칸이 하늘색
 BoardMarkSelection() {
     global boardSwatches, boardEraserBtn, boardEraser, boardColorIdx, CHIP_ON_FILL
     for it in boardSwatches
-        try it[1].Value := (!boardEraser && it[2] = boardColorIdx) ? "✓" : ""
+        BoardShowPair(it[1], it[2], !boardEraser && it[3] = boardColorIdx)
     if IsObject(boardEraserBtn)
-        try boardEraserBtn.Opt("Background" (boardEraser ? HexColor(CHIP_ON_FILL) : "FFFFFF")), boardEraserBtn.Redraw()
+        BoardShowPair(boardEraserBtn[1], boardEraserBtn[2], boardEraser)
+}
+BoardShowPair(off, on, picked) {
+    try off.Visible := !picked, on.Visible := picked
 }
 
 ; 전자칠판 모드에서 드로잉 중이면 팔레트를 위젯 옆(왼쪽, 자리가 없으면 오른쪽)에 아래를 맞춰 띄운다

@@ -222,7 +222,8 @@ ShowAppRules(owner := 0, *) {
         return
     }
     g := Gui("+ToolWindow" (owner ? " +Owner" owner : ""), "ClassZoom — 프로그램별 단축키")
-    g.SetFont("s10", "Malgun Gothic")
+    g.BackColor := "FFFFFF"
+    g.SetFont("s10 c1E293B", "Malgun Gothic")
     g.MarginX := 16, g.MarginY := 14
     help := g.AddText("w470", "앞에 띄운 프로그램에 따라 ClassZoom 단축키를 누가 쓸지 정합니다.`n목록에 없는 프로그램에서는 지금처럼 동작합니다.")
     lv := g.AddListView("w470 h220 -Multi NoSortHdr", ["프로그램", "실행 파일", "단축키를 누르면"])
@@ -233,20 +234,21 @@ ShowAppRules(owner := 0, *) {
         labels.Push(APP_RULE_TEXT[m])
     dd := g.AddDropDownList("ys-3 w220", labels)
     dd.OnEvent("Change", (*) => AppRuleSetSelected())
-    btnAdd := g.AddButton("xm w200 h30", "열린 프로그램에서 추가…")
+    btnAdd := UiButton(g.AddButton("xm w200 h30", "열린 프로그램에서 추가…"))
     btnAdd.OnEvent("Click", (ctrl, *) => AppRuleAddMenu(ctrl))
-    btnDel := g.AddButton("x+8 w80 h30", "빼기")
+    btnDel := UiButton(g.AddButton("x+8 w80 h30", "빼기"))
     btnDel.OnEvent("Click", (*) => AppRuleRemoveSelected())
-    btnDef := g.AddButton("x+8 w110 h30", "처음 목록으로")
+    btnDef := UiButton(g.AddButton("x+8 w110 h30", "처음 목록으로"))
     btnDef.OnEvent("Click", (*) => AppRuleResetDefaults())
     note := g.AddText("xm w470", "'그 프로그램만 동작'으로 정해도 위젯 버튼은 그대로 쓸 수 있고, 이미 켜 둔 기능은 단축키로 끌 수 있습니다.")
-    note.SetFont("s9 c777777")
-    btnClose := g.AddButton("xm+380 w90 h30", "닫기")
+    note.SetFont("s9 c475569")
+    btnClose := UiButton(g.AddButton("xm+380 w90 h30", "닫기"))
     btnClose.OnEvent("Click", (*) => g.Hide())
     g.OnEvent("Close", (*) => g.Hide())
     g.OnEvent("Escape", (*) => g.Hide())
     appRuleGui := g, appRuleList := lv, appRuleMode := dd
     AppRuleFill()
+    UiHideFocus(g)
     g.Show()
 }
 
